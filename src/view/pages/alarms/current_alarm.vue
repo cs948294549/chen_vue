@@ -2,21 +2,22 @@
   <div class="parent-nested-page">
     <!-- 新增：操作按钮栏（全局，用于批量处理所有日志） -->
     <div class="global-operation-bar">
-      <el-button type="primary" @click="handle_syslog" size="mini">处理选中日志</el-button>
-      <el-button type="success" @click="" size="mini">导出日志数据</el-button>
-      <el-button type="success" @click="fresh_alarm" size="mini">当前告警</el-button>
+      <el-button type="primary" @click="handle_syslog" size="mini">处理选中告警</el-button>
+      <el-button type="success" :loading="isload" @click="extractLog" size="mini">导出日志数据</el-button>
+      <el-button type="success" @click="fresh_alarm" size="mini">刷新</el-button>
     </div>
     <!-- 引入嵌套折叠列表组件 -->
     <NestedCollapseAlarmList
       :list-data="nestedAlarmListData"
       :collapsedStateCache="collapsedStateCache"
+      :menuList="alarmMenu"
       v-if="nestedAlarmListData.length > 0"
       @all-select-change="changeData"
       @collapsed-state-change="handleCollapsedStateChange"
-      @show-item="showDetail"
+      @bnt_event="handleEvent"
     />
     <!-- 加载中提示 -->
-    <div class="loading-tip" v-else>正在加载嵌套告警数据...</div>
+    <div class="loading-tip" v-else>暂无告警</div>
 
     <el-dialog title="查看详情" :visible.sync="diag_detail_show" width="60%" append-to-body>
       <!-- 引入日志展示组件，传入日志数据 -->
@@ -57,7 +58,7 @@ import NestedCollapseAlarmList from './alarm_sub/NestedCollapseAlarmList.vue';
 // 引入日志展示组件
 import LogDisplay from './alarm_sub/LogDisplay.vue';
 import alarm_api from "@/api/mapis/alarm_interface.js"
-
+import { downloadFile } from '@/utils/downloadUtil';
 
 export default {
   name: 'ParentNestedAlarm',
@@ -124,6 +125,11 @@ export default {
         }
       ],
 
+      alarmMenu:[
+        {"name": "show_detail",'icon':"el-icon-view",'type':"primary"},
+      ],
+
+
       isload:false,
       hanld_cache:"",
       diag_handle_show:false,
@@ -186,6 +192,12 @@ export default {
       // console.log("变更了数据===", val)
       this.hanld_cache = val["inner"]
     },
+
+    handleEvent(key, data){
+      if(key=="show_detail"){
+        this.showDetail(data)
+      }
+    },
     showDetail(item){
       // console.log("查看日志详情==", item)
       let that = this
@@ -241,7 +253,7 @@ export default {
         console.log(error)
       })
     },
-    
+
     fresh_alarm(){
       let that = this
       // this.nestedAlarmListData=[]
@@ -264,6 +276,71 @@ export default {
         console.log(error)
       })
     },
+
+    extractLog(){
+      // console.log("导出选中日志==", this.hanld_cache)
+      let that = this
+      if(this.hanld_cache.length<=0){
+        this.$message({
+          type: 'error',
+          message: '未选中日志'
+        });
+        return
+      }
+      this.isload=true
+      alarm_api.getLogByGroup({"group_labels":this.hanld_cache},{}).then(function (response) {
+        // console.log("log extract===",response.data)
+        if(response.data.code==0){
+          const newData = response.data["data"] || [];
+          that.getExportContent(newData)
+        }else{
+          that.$message({
+            type: 'error',
+            message: '查询失败，请重试'+response.data.message
+          });
+        }
+        that.isload=false
+      })
+      .catch(function (error) {
+        console.log(error)
+      })
+    },
+
+    getExportContent(alarm_datas){
+      const device_log = {}
+      alarm_datas.forEach((log, index) => {
+        let label = `[${log["ip"]}]${log["hostname"]}`
+        if(device_log[label]){
+          device_log[label].push(log)
+        }else{
+          device_log[label]=[]
+          device_log[label].push(log)
+        }
+      });
+      let exportContent = '';
+
+      // 2. 遍历顶层对象（获取 hostname 和对应的日志数组）
+      const hostnameEntries = Object.entries(device_log);
+      for (const [hostname, hostnameLogs] of hostnameEntries) {
+        // 2.1 拼接 hostname 分隔符（格式：=======hostname=========）
+        const separator = `\n=======${hostname}=========\n`;
+        exportContent += separator;
+
+        // 2.3 拼接当前 hostname 下的所有日志内容
+        hostnameLogs.forEach((log, index) => {
+          const logLine = `${log.msg}\n`;
+          exportContent += logLine;
+        });
+      }
+
+      // 3. 生成带时间戳的文件名
+      const now = new Date();
+      const timeStr = `${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getDate().toString().padStart(2, '0')}${now.getHours().toString().padStart(2, '0')}${now.getMinutes().toString().padStart(2, '0')}`;
+      const fileName = `switch_log_${timeStr}.log`;
+
+      // 3. 调用下载工具函数
+      downloadFile(exportContent, fileName, 'text/plain');
+    }
 
 
   },
