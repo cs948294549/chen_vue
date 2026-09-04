@@ -1,769 +1,740 @@
 <template>
-  <div class="flow-board-page">
-    <!-- 左侧分类树 -->
-    <div class="left-panel" v-show="search_panel_visible">
-      <div class="tree-header">
-        <span style="font-weight: bold; font-size: 14px;">看板管理</span>
-        <el-button type="text" icon="el-icon-plus" size="small" @click="handleNewBoard">新建</el-button>
+  <div>
+    <!-- 搜索筛选区域 -->
+    <div>
+      <div v-if="table_info.length>0">
+        <el-button type="primary" size="mini" @click="download_table">下载</el-button>
       </div>
-
-      <div class="search-box">
-        <el-input
-          v-model="tree_search_text"
-          placeholder="搜索看板"
-          prefix-icon="el-icon-search"
-          size="small"
-          clearable
-          @input="handleTreeSearch">
-        </el-input>
-      </div>
-
-      <div class="tree-content">
-        <el-tree
-          :data="flow_tree_data"
-          :props="{children:'children', label:'label'}"
-          :filter-node-method="filterTreeNode"
-          node-key="id"
-          default-expand-all
-          :expand-on-click-node="false"
-          ref="flowTree"
-          @node-click="handleTreeNodeClick">
-          <span class="custom-tree-node" slot-scope="{ node, data }">
-            <template v-if="data.type === 'category' || data.type === 'root'">
-              <i :class="data.icon || 'el-icon-folder'" :style="{color: data.color || '#1890ff'}"></i>
-              <span style="margin-left: 5px;">{{ node.label }}</span>
-              <span class="node-count" v-if="data.count > 0">({{ data.count }})</span>
-            </template>
-            <template v-else-if="data.type === 'flow'">
-              <i class="el-icon-data-line" style="color: #52c41a;"></i>
-              <span style="margin-left: 5px;">{{ node.label }}</span>
-              <span class="node-actions">
-                <el-button type="text" icon="el-icon-edit" size="mini" @click.stop="handleEditMeta(data.data)" style="padding: 2px;"></el-button>
-                <el-button type="text" icon="el-icon-delete" size="mini" @click.stop="handleDeleteBoard(data.data)" style="padding: 2px; color: #f56c6c;"></el-button>
-              </span>
-            </template>
-          </span>
-        </el-tree>
-      </div>
-    </div>
-
-    <!-- 右侧内容区 -->
-    <div class="right-panel">
-      <div class="board-toolbar">
-        <span class="board-title">{{current_flow.flow_id ? current_flow.flow_name : '未保存的看板'}}</span>
-        <div>
-          <el-button size="mini" plain :icon="search_panel_visible ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" @click="search_panel_visible=!search_panel_visible">
-            {{search_panel_visible ? '隐藏搜索' : '显示搜索'}}
-          </el-button>
-          <el-button size="mini" type="primary" :loading="board_saving" @click="handleSaveBoard">保存看板</el-button>
-        </div>
-      </div>
-
-      <el-card v-show="search_panel_visible" shadow="never" class="search-card">
-        <el-form :inline="true" size="mini" @submit.native.prevent>
+      <el-row>
+        <el-form style="text-align: right; margin-right: 5px;" size="mini" :inline="true">
           <el-form-item label="设备IP">
-            <el-input placeholder="设备IP" v-model="filter_ip" @keyup.enter.native="searchPorts" clearable></el-input>
+            <el-input placeholder="设备IP" v-model="filter_ip" @keyup.enter.native="getViews" clearable></el-input>
+          </el-form-item>
+          <el-form-item label="设备名称">
+            <el-input placeholder="设备名称" v-model="filter_name" @keyup.enter.native="getViews" clearable></el-input>
+          </el-form-item>
+          <el-form-item label="资产号">
+            <el-input placeholder="资产号" v-model="filter_assert" @keyup.enter.native="getViews" clearable></el-input>
+          </el-form-item>
+          <el-form-item label="设备描述">
+            <el-input placeholder="描述" v-model="filter_desc" @keyup.enter.native="getViews" clearable></el-input>
+          </el-form-item>
+        </el-form>
+      </el-row>
+      <el-row>
+        <el-form style="text-align: right; margin-right: 5px;" size="mini" :inline="true">
+          <el-form-item label="型号">
+            <el-input placeholder="型号" v-model="filter_model" @keyup.enter.native="getViews" clearable></el-input>
+          </el-form-item>
+          <el-form-item label="版本">
+            <el-input placeholder="版本" v-model="filter_version" @keyup.enter.native="getViews" clearable></el-input>
+          </el-form-item>
+          <el-form-item label="补丁">
+            <el-input placeholder="补丁" v-model="filter_feature" @keyup.enter.native="getViews" clearable></el-input>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="isload" @click="searchPorts">搜索</el-button>
+            <el-button type="primary" :loading='isload' @click="getViews">筛选</el-button>
           </el-form-item>
         </el-form>
-
-        <el-form v-if="port_list.length>0" :inline="true" size="mini" class="table-filter-form">
-          <el-form-item label="端口名">
-            <el-input placeholder="端口名过滤" v-model="table_filter_ifname" clearable></el-input>
-          </el-form-item>
-          <el-form-item label="端口描述">
-            <el-input placeholder="端口描述过滤" v-model="table_filter_alias" clearable></el-input>
-          </el-form-item>
-        </el-form>
-
-        <el-table
-          v-if="port_list.length>0"
-          :data="filtered_port_list"
-          border
-          size="mini"
-          max-height="300"
-          style="width: 100%;">
-          <el-table-column prop="sysname" label="设备名" show-overflow-tooltip min-width="15" align="center"></el-table-column>
-          <el-table-column prop="ip" label="设备IP" show-overflow-tooltip min-width="12" align="center"></el-table-column>
-          <el-table-column prop="if_name" label="端口名" show-overflow-tooltip min-width="10" align="center"></el-table-column>
-          <el-table-column prop="alias" label="描述" show-overflow-tooltip min-width="15" align="center"></el-table-column>
-          <el-table-column prop="oper_statu" label="物理状态" :formatter="transOperStatu" min-width="8" align="center"></el-table-column>
-          <el-table-column label="操作" min-width="8" align="center">
-            <template v-slot="scope">
-              <el-button size="mini" type="success" plain @click="addCard(scope.row)">添加看板</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
-
-      <div class="card-grid">
-        <el-card v-for="card in cards" :key="board_switch_seq + '_' + card.key" shadow="hover" class="flow-card">
-          <div slot="header" class="flow-card-header">
-            <span>{{card.port_info.sysname}} - {{card.port_info.if_name}}</span>
-            <el-button type="text" icon="el-icon-close" @click="removeCard(card.key)"></el-button>
-          </div>
-          <echart_flow
-            :chartsname="board_switch_seq + '_' + card.key"
-            :port_info="card.port_info"
-            :chartswidth="'100%'"
-            :chartsheight="'260px'"
-            :interval="card.interval">
-          </echart_flow>
-        </el-card>
-      </div>
-
-      <el-empty v-if="cards.length===0" description="暂无看板，从上方搜索结果中添加"></el-empty>
+      </el-row>
     </div>
 
-    <!-- 添加卡片时设置采集间隔 -->
-    <el-dialog title="设置采集间隔" :visible.sync="interval_dialog_visible" width="360px">
-      <el-form label-width="90px" size="mini">
-        <el-form-item label="设备名">
-          <span>{{pending_row.sysname}}</span>
-        </el-form-item>
-        <el-form-item label="端口名">
-          <span>{{pending_row.if_name}}</span>
-        </el-form-item>
-        <el-form-item label="采集间隔(秒)">
-          <el-input-number v-model="pending_interval" :min="1" :max="300" size="mini"></el-input-number>
-        </el-form-item>
-      </el-form>
+    <!-- 设备列表表格 -->
+    <el-table border :data.sync='table_info_show' @selection-change="handleSelectionChange" :default-sort = "{prop: 'port_id'}" size="mini">
+      <el-table-column prop='sysname' label='设备名' show-overflow-tooltip min-width='28' align='center'>
+      </el-table-column>
+      <el-table-column prop='ip' label='设备IP' show-overflow-tooltip min-width='15' align='center'>
+      </el-table-column>
+      <el-table-column prop='syscontact' label='资产号' show-overflow-tooltip min-width='15' align='center'>
+      </el-table-column>
+      <el-table-column prop='hardware' label='型号' show-overflow-tooltip min-width='15' align='center'>
+      </el-table-column>
+      <el-table-column prop='features' label='补丁' show-overflow-tooltip min-width='15' align='center'>
+      </el-table-column>
+      <el-table-column prop='version' label='软件版本' show-overflow-tooltip min-width='15' align='center'>
+      </el-table-column>
+      <el-table-column prop='sysdesc' label='设备描述' show-overflow-tooltip min-width='20' align='center'>
+      </el-table-column>
+      <el-table-column prop='timestamp' label='采集时间' show-overflow-tooltip min-width='20' align='center'>
+      </el-table-column>
+      <el-table-column label='操作' min-width='12' align='center' fixed="right">
+        <template slot-scope="scope">
+          <el-button size="mini" type="primary" @click="handleViewConfig(scope.row)">查看配置</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-pagination @current-change='handleCurrentChange' :current-page='table_currentPage'  @size-change="handleSizeChange"
+    :page-sizes="[2, 20, 50, 100, 200, 500]" :page-size="table_size" layout='total, sizes, prev, pager, next' :total='table_total' style='float: right'></el-pagination><br/>
+
+    <!-- 配置查看抽屉 -->
+    <el-drawer
+      :title="'设备配置备份 - ' + current_device.sysname + ' (' + current_device.ip + ')'"
+      :visible.sync="drawer_visible"
+      direction="rtl"
+      size="80%"
+      :before-close="handleDrawerClose">
+
+      <div class="drawer-content">
+        <!-- 配置对比选择区域 -->
+        <el-card shadow="never" class="compare-card" v-if="config_list.length > 0">
+          <div slot="header" class="compare-header">
+            <span>配置对比</span>
+            <el-button size="mini" type="primary" :disabled="!can_compare" @click="handleCompare">开始对比</el-button>
+          </div>
+          <el-form label-width="80px">
+            <el-row :gutter="20">
+              <el-col :span="12">
+                <el-form-item label="源版本" size="small">
+                  <el-select v-model="compare_src" placeholder="请选择源版本" style="width: 100%;" @change="handleCompareVersionChange">
+                    <el-option
+                      v-for="item in config_list"
+                      :key="item.log_id"
+                      :label="`#${item.log_id} - ${formatTime(item.updated_at)}`"
+                      :value="item.log_id">
+                    </el-option>
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="目标版本" size="small">
+                  <el-select v-model="compare_target" placeholder="请选择目标版本" style="width: 100%;" @change="handleCompareVersionChange">
+                    <el-option
+                      v-for="item in config_list"
+                      :key="item.log_id"
+                      :label="`#${item.log_id} - ${formatTime(item.updated_at)}`"
+                      :value="item.log_id">
+                    </el-option>
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row>
+              <el-col :span="24">
+                <el-form-item label="对比模式" size="small">
+                  <el-radio-group v-model="diff_mode">
+                    <el-radio label="context">上下文对比（只显示变更部分）</el-radio>
+                    <el-radio label="full">全文对比</el-radio>
+                  </el-radio-group>
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </el-form>
+        </el-card>
+
+        <!-- 配置备份列表 -->
+        <el-card shadow="never" class="config-list-card">
+          <div slot="header">
+            <span>配置备份历史</span>
+          </div>
+          <el-table
+            :data="config_list"
+            border
+            size="small"
+            v-loading="config_loading"
+            style="width: 100%">
+            <el-table-column prop="log_id" label="序号" width="80" align="center"></el-table-column>
+            <el-table-column label="备份时间" min-width="160" align="center">
+              <template slot-scope="scope">
+                {{ formatTime(scope.row.updated_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="最早采集时间" min-width="160" align="center">
+              <template slot-scope="scope">
+                {{ isConfigChanged(scope.row) ? '-' : formatTime(scope.row.created_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="100" align="center">
+              <template slot-scope="scope">
+                <el-tag size="small" :type="isConfigChanged(scope.row) ? 'success' : 'info'">
+                  {{ isConfigChanged(scope.row) ? '新采集' : '区间合并' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="备份类型" width="100" align="center">
+              <template slot-scope="scope">
+                <el-tag size="small" :type="getBackupTypeTag(getBackupType(scope.row.change_id))">
+                  {{ getBackupType(scope.row.change_id) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="备注" min-width="250" show-overflow-tooltip>
+              <template slot-scope="scope">
+                {{ getBackupNote(scope.row.change_id) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="200" align="center" fixed="right">
+              <template slot-scope="scope">
+                <el-button size="mini" type="text" @click="handleViewConfigDetail(scope.row)">查看</el-button>
+                <el-button size="mini" type="text" @click="handleDownloadConfig(scope.row)">下载</el-button>
+                <el-button size="mini" type="text" style="color: #f56c6c;" @click="handleDeleteConfig(scope.row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </div>
+    </el-drawer>
+
+    <!-- 配置详情对话框 -->
+    <el-dialog
+      title="配置文件详情"
+      :visible.sync="detail_dialog_visible"
+      width="80%"
+      top="5vh">
+      <el-input
+        type="textarea"
+        v-model="config_detail_content"
+        :rows="25"
+        readonly
+        style="font-family: 'Courier New', monospace; font-size: 13px;">
+      </el-input>
       <span slot="footer">
-        <el-button size="mini" @click="interval_dialog_visible=false">取消</el-button>
-        <el-button size="mini" type="primary" @click="confirmAddCard">确定</el-button>
+        <el-button size="small" @click="detail_dialog_visible = false">关闭</el-button>
+        <el-button size="small" type="primary" @click="handleCopyConfig">复制</el-button>
       </span>
     </el-dialog>
 
-    <!-- 看板信息（名称/分类/描述）对话框 -->
-    <el-dialog :title="meta_dialog_mode==='create' ? '新建看板' : '编辑看板信息'" :visible.sync="meta_dialog_visible" width="600px" :close-on-click-modal="false">
-      <el-form ref="metaForm" :model="meta_form" :rules="meta_rules" label-width="100px" size="small">
-        <el-form-item label="看板名称" prop="flow_name">
-          <el-input v-model="meta_form.flow_name" placeholder="请输入看板名称"></el-input>
-        </el-form-item>
-        <el-form-item label="分类路径">
-          <el-select
-            v-model="meta_category_input"
-            placeholder="输入分类路径，如：按机房/IDC-A/核心网络"
-            clearable
-            filterable
-            allow-create
-            style="width: 100%;"
-            @change="handleMetaCategoryChange">
-            <el-option v-for="item in category_path_options" :key="item.value" :label="item.label" :value="item.value"></el-option>
-          </el-select>
-          <div style="margin-top: 5px; color: #999; font-size: 12px;">
-            提示：使用"/"分隔多级分类，例如：按机房/IDC-A/核心网络
+    <!-- 配置对比结果抽屉 -->
+    <el-drawer
+      title="配置对比结果"
+      :visible.sync="diff_drawer_visible"
+      direction="rtl"
+      size="90%"
+      :before-close="handleDiffDrawerClose">
+      <div class="drawer-content">
+        <el-card shadow="never" class="diff-result-card">
+          <div slot="header" class="diff-header">
+            <span>对比统计</span>
+            <div>
+              <el-tag size="small" type="success">新增: {{ diff_stats.added }}</el-tag>
+              <el-tag size="small" type="danger" style="margin-left: 10px;">删除: {{ diff_stats.deleted }}</el-tag>
+              <el-tag size="small" type="warning" style="margin-left: 10px;">修改: {{ diff_stats.modified }}</el-tag>
+            </div>
           </div>
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="meta_form.description" type="textarea" :rows="3" placeholder="请输入看板描述"></el-input>
-        </el-form-item>
-      </el-form>
-      <span slot="footer">
-        <el-button size="mini" @click="meta_dialog_visible=false">取消</el-button>
-        <el-button size="mini" type="primary" :loading="board_saving" @click="handleSubmitMeta">确定</el-button>
-      </span>
-    </el-dialog>
+          <div class="diff-content" v-html="diff_result" v-loading="diff_loading"></div>
+        </el-card>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script>
-import collector_api from "@/api/mapis/collector_interface.js"
-import flowboard_api from "@/api/mapis/flowboard_interface.js"
-import echart_flow from "@/components/echarts/echart_single_flow.vue"
+  import collector_api from "@/api/mapis/collector_interface.js"
+  import config_api from "@/api/mapis/config_interface.js"
+  import XLSX from 'xlsx'
 
-export default {
-  components: {
-    echart_flow
-  },
-  computed: {
-    filtered_port_list() {
-      let ifname_kw = this.table_filter_ifname.trim().toLowerCase()
-      let alias_kw = this.table_filter_alias.trim().toLowerCase()
-      return this.port_list.filter(function (row) {
-        if (ifname_kw !== "" && !(row.if_name || "").toLowerCase().includes(ifname_kw)) {
-          return false
-        }
-        if (alias_kw !== "" && !(row.alias || "").toLowerCase().includes(alias_kw)) {
-          return false
-        }
-        return true
-      })
-    }
-  },
-  data() {
-    return {
-      filter_ip: "",
+  export default {
+    components:{},
+    data() {
+      return {
+        //table 用
+        multipleSelection:"",
+        table_currentPage:1,
+        table_info:[],
+        table_info_show:[],
+        table_total:0,
+        table_size:20,
 
-      search_panel_visible: true,
+        //筛选用
+        filter_ip:"",
+        filter_name:"",
+        filter_desc:"",
+        filter_assert: "",
+        filter_model:"",
+        filter_version:"",
+        filter_feature:"",
 
-      isload: false,
-      port_list: [],
-      table_filter_ifname: "",
-      table_filter_alias: "",
+        isload: false,
 
-      cards: [],
-      card_seq: 0,
-      board_switch_seq: 0,
+        // 配置查看抽屉相关
+        drawer_visible: false,
+        current_device: {},
+        config_list: [],
+        config_loading: false,
 
-      interval_dialog_visible: false,
-      pending_row: {},
-      pending_interval: 15,
+        // 配置对比相关
+        compare_src: null,
+        compare_target: null,
+        diff_mode: 'context',  // 对比模式：context=上下文对比，full=全文对比
+        diff_result: null,
+        diff_stats: {
+          added: 0,
+          deleted: 0,
+          modified: 0
+        },
+        diff_drawer_visible: false,
+        diff_loading: false,
 
-      // 看板列表与分类树
-      flow_list: [],
-      flow_tree_data: [],
-      tree_search_text: "",
-      category_path_options: [],
+        // 配置详情对话框
+        detail_dialog_visible: false,
+        config_detail_content: '',
+      };
+    },
 
-      // 当前看板（已保存的元信息，未保存时为空对象）
-      current_flow: {},
-      board_saving: false,
-
-      // 新建/编辑看板信息对话框
-      meta_dialog_visible: false,
-      meta_dialog_mode: "create", // create | edit
-      meta_form: {
-        flow_name: "",
-        category_types: [],
-        description: "",
-      },
-      meta_category_input: "",
-      meta_rules: {
-        flow_name: [
-          { required: true, message: "请输入看板名称", trigger: "blur" }
-        ]
-      },
-    };
-  },
-  mounted() {
-    this.loadFlowList()
-  },
-  methods: {
-    // ==================== 端口搜索 ====================
-    searchPorts() {
-      this.filter_ip = this.filter_ip.trim()
-      if (this.filter_ip === "") {
-        this.$message({
-          type: 'error',
-          message: '请输入设备IP'
-        });
-        return
+    computed: {
+      can_compare() {
+        return this.compare_src && this.compare_target && this.compare_src !== this.compare_target
       }
+    },
 
-      let that = this
-      this.isload = true
-      collector_api.getPorts_ex({ ip: this.filter_ip }, {}).then(function (response) {
-        if (response.data["code"] === 0) {
-          that.port_list = response.data["data"]
-          if (that.port_list.length === 0) {
+    mounted() {
+    },
+    methods: {
+      //表格自带方法
+      handleSelectionChange(val){
+        //表项多选
+        this.multipleSelection = val;
+      },
+      //修改页码
+      handleCurrentChange (val) {
+        this.table_currentPage = val
+        this.table_info_show = this.table_info.slice((this.table_currentPage-1)*this.table_size,this.table_currentPage*this.table_size)
+      },
+      //修改一页总数
+      handleSizeChange(val){
+        this.table_size = val
+        this.table_info_show = this.table_info.slice((this.table_currentPage-1)*this.table_size,this.table_currentPage*this.table_size)
+      },
+
+      getViews(){
+        let post_data = {}
+        this.filter_ip = this.filter_ip.replace(/^\s*|\s*$/g,"")
+        if(this.filter_ip!=""){
+          post_data["ip"]=this.filter_ip
+        }
+        this.filter_name = this.filter_name.replace(/^\s*|\s*$/g,"")
+        if(this.filter_name!=""){
+          post_data["sysname"]=this.filter_name
+        }
+        this.filter_desc = this.filter_desc.replace(/^\s*|\s*$/g,"")
+        if(this.filter_desc!=""){
+          post_data["sysdesc_reg"]=this.filter_desc
+        }
+        this.filter_assert = this.filter_assert.replace(/^\s*|\s*$/g,"")
+        if(this.filter_assert!=""){
+          post_data["syscontact"]=this.filter_assert
+        }
+
+        this.filter_model = this.filter_model.replace(/^\s*|\s*$/g,"")
+        if(this.filter_model!=""){
+          post_data["hardware"]=this.filter_model
+        }
+
+        this.filter_version = this.filter_version.replace(/^\s*|\s*$/g,"")
+        if(this.filter_version!=""){
+          post_data["version"]=this.filter_version
+        }
+
+        this.filter_feature = this.filter_feature.replace(/^\s*|\s*$/g,"")
+        if(this.filter_feature!=""){
+          post_data["features"]=this.filter_feature
+        }
+
+        this.table_currentPage=1;
+        this.table_total=0;
+        this.table_size=20;
+
+        let that = this
+        this.isload=true
+        collector_api.getDevs(post_data,{}).then(function(response){
+          if(response.data!="failed"){
+            that.table_info = response.data["data"]
+            that.table_total = that.table_info.length
+            that.table_info_show = that.table_info.slice((that.table_currentPage-1)*that.table_size,that.table_currentPage*that.table_size)
+          }else{
             that.$message({
-              type: 'warning',
-              message: '未查询到匹配的端口'
+              type: 'error',
+              message: '查询失败，请重试'
             });
           }
-        } else {
+          that.isload=false
+        }).catch(function (error) {
+            console.log(error)
+            that.isload=false
+            that.$message({
+              type: 'error',
+              message: '查询失败，请重试'
+            });
+        })
+      },
+
+      // ==================== 配置查看相关 ====================
+      handleViewConfig(row) {
+        this.current_device = {
+          sysname: row.sysname,
+          ip: row.ip,
+          hardware: row.hardware
+        }
+        this.drawer_visible = true
+        this.compare_src = null
+        this.compare_target = null
+        this.diff_result = null
+        this.loadConfigList()
+      },
+
+      loadConfigList() {
+        // 加载设备的配置备份列表
+        this.config_loading = true
+
+        let that = this
+        config_api.getConfigList({
+          ip: this.current_device.ip
+        }, {}).then(function(response) {
+          if (response.data && response.data.code === 0) {
+            that.config_list = response.data.data || []
+            if (that.config_list.length === 0) {
+              that.$message({
+                type: 'warning',
+                message: '该设备暂无配置备份记录'
+              })
+            }
+          } else {
+            that.$message({
+              type: 'error',
+              message: '获取配置列表失败'
+            })
+          }
+          that.config_loading = false
+        }).catch(function(error) {
+          console.log(error)
+          that.config_loading = false
           that.$message({
             type: 'error',
-            message: '查询失败，请重试'
-          });
-        }
-        that.isload = false
-      }).catch(function (error) {
-        console.log(error)
-        that.isload = false
-        that.$message({
-          type: 'error',
-          message: '查询失败，请重试'
-        });
-      })
-    },
-
-    transOperStatu(row) {
-      return row.oper_statu === '1' ? "up" : "down"
-    },
-
-    // ==================== 卡片管理 ====================
-    addCard(row) {
-      this.pending_row = row
-      this.pending_interval = 15
-      this.interval_dialog_visible = true
-    },
-
-    confirmAddCard() {
-      this.card_seq += 1
-      let row = this.pending_row
-      this.cards.push({
-        key: "flow_board_card_" + this.card_seq,
-        interval: this.pending_interval,
-        port_info: {
-          ip: row["ip"],
-          if_name: row["if_name"],
-          port_id: row["port_id"],
-          sysname: row["sysname"],
-          alias: row["alias"] || "-",
-        }
-      })
-      this.interval_dialog_visible = false
-    },
-
-    removeCard(key) {
-      this.cards = this.cards.filter(function (card) {
-        return card.key !== key
-      })
-    },
-
-    // ==================== 看板列表 / 分类树 ====================
-    loadFlowList() {
-      let that = this
-      flowboard_api.getFlowList({}).then(function (response) {
-        let res = response.data
-        if (res.code === 0) {
-          that.flow_list = res.data || []
-          that.buildFlowTree()
-          that.buildCategoryPathOptions()
-        } else {
-          that.$message.error('加载看板列表失败: ' + res.message)
-        }
-      }).catch(function (error) {
-        console.log(error)
-        that.$message.error('加载看板列表失败')
-      })
-    },
-
-    buildCategoryPathOptions() {
-      let pathSet = new Set()
-      this.flow_list.forEach(function (flow) {
-        let categories = flow.category_types || []
-        if (categories.length > 0) {
-          pathSet.add(categories.join('/'))
-        }
-      })
-      this.category_path_options = Array.from(pathSet).map(function (path) {
-        return { label: path, value: path }
-      })
-    },
-
-    buildFlowTree() {
-      let tree = []
-      let pathMap = {}
-
-      this.flow_list.forEach(function (flow) {
-        let categories = flow.category_types || []
-        if (categories.length > 0) {
-          let currentPath = ''
-          let currentLevel = tree
-          categories.forEach(function (cat, index) {
-            currentPath = currentPath ? (currentPath + '/' + cat) : cat
-            if (!pathMap[currentPath]) {
-              let node = {
-                id: currentPath,
-                label: cat,
-                type: 'category',
-                path: categories.slice(0, index + 1),
-                children: [],
-                count: 0
-              }
-              pathMap[currentPath] = node
-              currentLevel.push(node)
-            }
-            currentLevel = pathMap[currentPath].children
-          })
-        }
-      })
-
-      this.flow_list.forEach(function (flow) {
-        let categories = flow.category_types || []
-        if (categories.length > 0) {
-          let path = categories.join('/')
-          if (pathMap[path]) {
-            pathMap[path].children.push({
-              id: 'flow_' + flow.flow_id,
-              label: flow.flow_name,
-              type: 'flow',
-              data: flow
-            })
-            pathMap[path].count++
-          }
-        }
-      })
-
-      let updateCount = function (nodes) {
-        nodes.forEach(function (node) {
-          if (node.type === 'category' && node.children) {
-            updateCount(node.children)
-            node.children.forEach(function (child) {
-              if (child.type === 'category') {
-                node.count += child.count
-              }
-            })
-          }
-        })
-      }
-      updateCount(tree)
-
-      let uncategorizedList = this.flow_list.filter(function (f) {
-        return !f.category_types || f.category_types.length === 0
-      })
-      if (uncategorizedList.length > 0) {
-        tree.push({
-          id: 'uncategorized',
-          label: '未分类',
-          type: 'root',
-          icon: 'el-icon-data-line',
-          color: '#999',
-          count: uncategorizedList.length,
-          children: uncategorizedList.map(function (flow) {
-            return { id: 'flow_' + flow.flow_id, label: flow.flow_name, type: 'flow', data: flow }
+            message: '获取配置列表失败'
           })
         })
-      }
+      },
 
-      this.flow_tree_data = tree
-    },
+      handleDrawerClose() {
+        this.drawer_visible = false
+        this.config_list = []
+        this.diff_result = null
+      },
 
-    filterTreeNode(value, data) {
-      if (!value) return true
-      if (data.type === 'flow') {
-        return data.label.toLowerCase().includes(value.toLowerCase())
-      }
-      return true
-    },
-
-    handleTreeSearch() {
-      this.$refs.flowTree.filter(this.tree_search_text)
-    },
-
-    handleTreeNodeClick(data) {
-      if (data.type === 'flow') {
-        this.handleOpenBoard(data.data)
-      }
-    },
-
-    // ==================== 看板加载 / 新建 ====================
-    clearBoard() {
-      this.current_flow = {}
-      this.cards = []
-      this.card_seq = 0
-      this.board_switch_seq++
-    },
-
-    handleNewBoard() {
-      this.clearBoard()
-
-      this.meta_dialog_mode = 'create'
-      this.meta_form = { flow_name: '', category_types: [], description: '' }
-      this.meta_category_input = ''
-      this.meta_dialog_visible = true
-      this.$nextTick(() => {
-        if (this.$refs.metaForm) {
-          this.$refs.metaForm.clearValidate()
+      getBackupTypeTag(type) {
+        const typeMap = {
+          '自动': 'success',
+          '手动': 'primary',
+          '变更': 'warning'
         }
-      })
-    },
+        return typeMap[type] || 'info'
+      },
 
-    handleOpenBoard(row) {
-      let that = this
-      flowboard_api.getFlowDetail({ flow_id: row.flow_id }).then(function (response) {
-        let res = response.data
-        if (res.code === 0) {
-          let detail = res.data
-          that.current_flow = {
-            flow_id: detail.flow_id,
-            flow_name: detail.flow_name,
-            category_types: detail.category_types || [],
-            description: detail.description || '',
-            version: detail.version
-          }
-          let flow_json = detail.flow_json || {}
-          let loaded_cards = flow_json.cards || []
-          that.cards = loaded_cards
-          that.board_switch_seq++
-          let maxSeq = 0
-          loaded_cards.forEach(function (card) {
-            let m = /flow_board_card_(\d+)/.exec(card.key || '')
-            if (m) {
-              maxSeq = Math.max(maxSeq, parseInt(m[1]))
+      formatTime(timestamp) {
+        if (!timestamp) {
+          return ''
+        }
+        let date = new Date(parseInt(timestamp) * 1000)
+        let pad = n => String(n).padStart(2, '0')
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+      },
+
+      getBackupType(change_id) {
+        return change_id ? '变更' : '自动'
+      },
+
+      getBackupNote(change_id) {
+        return change_id ? `变更单号: ${change_id}` : '定期自动备份'
+      },
+
+      isConfigChanged(row) {
+        return row.created_at === row.updated_at
+      },
+
+      handleCompareVersionChange() {
+        // 版本选择变化时清空之前的对比结果
+        this.diff_result = null
+        this.diff_drawer_visible = false
+      },
+
+      handleDiffDrawerClose() {
+        this.diff_drawer_visible = false
+      },
+
+      handleCompare() {
+        if (!this.can_compare) {
+          return
+        }
+
+        this.diff_loading = true
+        this.diff_drawer_visible = true
+        this.diff_result = '<p style="text-align: center; color: #999;">正在对比配置，请稍候...</p>'
+
+        let that = this
+        let full_diff = this.diff_mode === 'full'
+
+        config_api.compareConfigs({
+          src_id: this.compare_src,
+          tar_id: this.compare_target,
+          full_diff: full_diff
+        }, {}).then(function(response) {
+          if (response.data && response.data.code === 0) {
+            let result = response.data.data
+            that.diff_stats = result.stats || {
+              added: 0,
+              deleted: 0,
+              modified: 0
             }
-          })
-          that.card_seq = maxSeq
-        } else {
-          that.$message.error('加载看板失败: ' + res.message)
-        }
-      }).catch(function (error) {
-        console.log(error)
-        that.$message.error('加载看板失败')
-      })
-    },
+            that.diff_result = result.html || '<p>无差异</p>'
 
-    // ==================== 保存看板 ====================
-    handleSaveBoard() {
-      if (!this.current_flow.flow_id) {
-        this.$message.error('请先点击"新建"创建看板')
-        return
-      }
-
-      let that = this
-      this.board_saving = true
-      flowboard_api.updateFlow({
-        flow_id: this.current_flow.flow_id,
-        version: this.current_flow.version,
-        flow_json: { cards: this.cards }
-      }).then(function (response) {
-        let res = response.data
-        if (res.code === 0) {
-          that.$message.success('保存成功')
-          if (res.data) {
-            that.current_flow.version = res.data.version
-          }
-          that.loadFlowList()
-        } else if (res.message === '数据已被他人修改，请刷新后重试') {
-          that.$message.error('看板已被他人修改，请重新打开后再保存')
-        } else {
-          that.$message.error('保存失败: ' + res.message)
-        }
-        that.board_saving = false
-      }).catch(function (error) {
-        console.log(error)
-        that.$message.error('保存失败')
-        that.board_saving = false
-      })
-    },
-
-    // ==================== 看板信息编辑（重命名/改分类/改描述）====================
-    handleEditMeta(row) {
-      this.meta_dialog_mode = 'edit'
-      this.meta_form = {
-        flow_id: row.flow_id,
-        flow_name: row.flow_name,
-        category_types: row.category_types || [],
-        description: row.description || '',
-        version: row.version
-      }
-      this.meta_category_input = (row.category_types && row.category_types.length > 0) ? row.category_types.join('/') : ''
-      this.meta_dialog_visible = true
-      this.$nextTick(() => {
-        if (this.$refs.metaForm) {
-          this.$refs.metaForm.clearValidate()
-        }
-      })
-    },
-
-    handleMetaCategoryChange(value) {
-      if (value) {
-        this.meta_form.category_types = value.split('/').map(function (s) { return s.trim() }).filter(function (s) { return s !== '' })
-      } else {
-        this.meta_form.category_types = []
-      }
-    },
-
-    handleSubmitMeta() {
-      let that = this
-      this.$refs.metaForm.validate(function (valid) {
-        if (!valid) return
-
-        that.board_saving = true
-
-        if (that.meta_dialog_mode === 'create') {
-          flowboard_api.createFlow({
-            flow_name: that.meta_form.flow_name,
-            category_types: that.meta_form.category_types,
-            description: that.meta_form.description,
-            flow_json: { cards: that.cards }
-          }).then(function (response) {
-            let res = response.data
-            if (res.code === 0) {
-              that.$message.success('创建成功')
-              that.current_flow = {
-                flow_id: res.data.flow_id,
-                flow_name: that.meta_form.flow_name,
-                category_types: that.meta_form.category_types,
-                description: that.meta_form.description,
-                version: res.data.version
-              }
-              that.meta_dialog_visible = false
-              that.loadFlowList()
-            } else {
-              that.$message.error(res.message || '创建失败')
-            }
-            that.board_saving = false
-          }).catch(function (error) {
-            console.log(error)
-            that.$message.error('创建失败')
-            that.board_saving = false
-          })
-        } else {
-          flowboard_api.updateFlow({
-            flow_id: that.meta_form.flow_id,
-            version: that.meta_form.version,
-            flow_name: that.meta_form.flow_name,
-            category_types: that.meta_form.category_types,
-            description: that.meta_form.description
-          }).then(function (response) {
-            let res = response.data
-            if (res.code === 0) {
-              that.$message.success('更新成功')
-              if (that.current_flow.flow_id === that.meta_form.flow_id) {
-                that.current_flow.flow_name = that.meta_form.flow_name
-                that.current_flow.category_types = that.meta_form.category_types
-                that.current_flow.description = that.meta_form.description
-                that.current_flow.version = res.data ? res.data.version : that.current_flow.version
-              }
-              that.meta_dialog_visible = false
-              that.loadFlowList()
-            } else if (res.message === '数据已被他人修改，请刷新后重试') {
-              that.$message.error('看板已被他人修改，请刷新后重试')
-              that.loadFlowList()
-            } else {
-              that.$message.error(res.message || '更新失败')
-            }
-            that.board_saving = false
-          }).catch(function (error) {
-            console.log(error)
-            that.$message.error('更新失败')
-            that.board_saving = false
-          })
-        }
-      })
-    },
-
-    // ==================== 删除看板 ====================
-    handleDeleteBoard(row) {
-      let that = this
-      this.$confirm('确定删除看板"' + row.flow_name + '"吗？', '提示', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }).then(function () {
-        flowboard_api.deleteFlow({ flow_id: row.flow_id }).then(function (response) {
-          let res = response.data
-          if (res.code === 0) {
-            that.$message.success('删除成功')
-            if (that.current_flow.flow_id === row.flow_id) {
-              that.clearBoard()
-            }
-            that.loadFlowList()
+            that.$message({
+              type: 'success',
+              message: '配置对比完成'
+            })
           } else {
-            that.$message.error(res.message || '删除失败')
+            that.diff_result = '<p style="color: #f56c6c;">配置对比失败</p>'
+            that.$message({
+              type: 'error',
+              message: '配置对比失败'
+            })
           }
-        }).catch(function (error) {
+          that.diff_loading = false
+        }).catch(function(error) {
           console.log(error)
-          that.$message.error('删除失败')
+          that.diff_result = '<p style="color: #f56c6c;">配置对比失败</p>'
+          that.diff_loading = false
+          that.$message({
+            type: 'error',
+            message: '配置对比失败'
+          })
         })
-      }).catch(function () {})
+      },
+
+      handleViewConfigDetail(row) {
+        // 查看配置详情
+        this.config_detail_content = '正在加载配置内容...'
+        this.detail_dialog_visible = true
+
+        let that = this
+        config_api.getConfigDetail({
+          log_id: row.log_id
+        }, {}).then(function(response) {
+          if (response.data && response.data.code === 0) {
+            let detail = response.data.data
+            that.config_detail_content = detail.detail || '配置内容为空'
+          } else {
+            that.config_detail_content = '加载配置失败'
+            that.$message({
+              type: 'error',
+              message: '获取配置详情失败'
+            })
+          }
+        }).catch(function(error) {
+          console.log(error)
+          that.config_detail_content = '加载配置失败'
+          that.$message({
+            type: 'error',
+            message: '获取配置详情失败'
+          })
+        })
+      },
+
+      handleDownloadConfig(row) {
+        // 下载配置文件
+        let that = this
+        config_api.getConfigDetail({
+          log_id: row.log_id
+        }, {}).then(function(response) {
+          if (response.data && response.data.code === 0) {
+            let detail = response.data.data
+            let content = detail.detail || ''
+
+            // 创建下载
+            let blob = new Blob([content], { type: 'text/plain' })
+            let aTag = document.createElement('a')
+            let filename = `${that.current_device.sysname}_${that.formatTime(row.created_at).replace(/[\s:]/g, '_')}.txt`
+            aTag.download = filename
+            aTag.href = URL.createObjectURL(blob)
+            aTag.click()
+            URL.revokeObjectURL(aTag.href)
+
+            that.$message({
+              type: 'success',
+              message: '配置文件下载成功'
+            })
+          } else {
+            that.$message({
+              type: 'error',
+              message: '获取配置内容失败'
+            })
+          }
+        }).catch(function(error) {
+          console.log(error)
+          that.$message({
+            type: 'error',
+            message: '下载配置失败'
+          })
+        })
+      },
+
+      handleDeleteConfig(row) {
+        // 删除配置备份
+        this.$confirm(`确认删除配置记录 #${row.log_id} (${this.formatTime(row.updated_at)}) 吗？`, '删除确认', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }).then(() => {
+          let that = this
+          config_api.deleteConfig({
+            log_id: row.log_id
+          }, {}).then(function(response) {
+            if (response.data && response.data.code === 0) {
+              that.$message({
+                type: 'success',
+                message: '删除成功'
+              })
+              // 重新加载配置列表
+              that.loadConfigList()
+              // 如果删除的是对比选中的版本，清空对比选择
+              if (that.compare_src === row.log_id) {
+                that.compare_src = null
+              }
+              if (that.compare_target === row.log_id) {
+                that.compare_target = null
+              }
+            } else {
+              that.$message({
+                type: 'error',
+                message: response.data.message || '删除失败'
+              })
+            }
+          }).catch(function(error) {
+            console.log(error)
+            that.$message({
+              type: 'error',
+              message: '删除失败'
+            })
+          })
+        }).catch(() => {
+          // 用户取消删除
+        })
+      },
+
+      handleCopyConfig() {
+        // 复制配置内容到剪贴板
+        const textarea = document.createElement('textarea')
+        textarea.value = this.config_detail_content
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textarea)
+
+        this.$message({
+          type: 'success',
+          message: '配置已复制到剪贴板'
+        })
+      },
+
+      // ==================== Excel导出相关 ====================
+      download_table:function(){
+      	this.downloadExcl(this.table_info);
+      },
+      downloadExcl:function(json, type){
+      	let tmpDown;
+      	let getjson=json;
+      	let keys = getjson[0];
+      	getjson.unshift({});
+      	let keyMap = [];
+      	for (let k in keys) {
+      		keyMap.push(k);
+      		getjson[0][k] = k;
+      	}
+      	let tmpdata = [];
+      	getjson.map((v, i) => keyMap.map((k, j) => Object.assign({}, {
+      		v: v[k],
+      		position: (j > 25 ? this.getCharCol(j) : String.fromCharCode(65 + j)) + (i + 1)
+      	}))).reduce((prev, next) => prev.concat(next)).forEach((v, i) => tmpdata[v.position] = {
+      				v: v.v
+      			});
+      	let outputPos = Object.keys(tmpdata);
+      	let tmpWB = {
+      		SheetNames: ['mySheet'],
+      		Sheets: {
+      			'mySheet': Object.assign({},
+      				tmpdata,
+      				{
+      					'!ref': outputPos[0] + ':' + outputPos[outputPos.length - 1]
+      				})
+      		}
+      	};
+
+      	tmpDown = new Blob([this.s2ab(XLSX.write(tmpWB,
+      						{bookType:(type == undefined ? 'xlsx':type),bookSST: false, type: 'binary'}
+      						))], {type: "" });
+
+        let aTag = document.createElement('a')
+        aTag.download = "device_list.xlsx"
+        aTag.href = URL.createObjectURL(tmpDown)
+        aTag.click()
+        URL.revokeObjectURL(aTag.href)
+      },
+      s2ab:function(s){
+      	let buf = new ArrayBuffer(s.length);
+      	let view = new Uint8Array(buf);
+      	for (let i = 0; i != s.length; ++i) view[i] = s.charCodeAt(i) & 0xFF;
+      	return buf;
+      },
+      getCharCol:function(n){
+      	let temCol = '',
+      	s = '',
+      	m = 0
+      	while (n > 0) {
+      		m = n % 26 + 1
+      		s = String.fromCharCode(m + 64) + s
+      		n = (n - m) / 26
+      	}
+      	return s
+      },
     },
   }
-};
 </script>
 
-<style lang="scss" scoped>
-.flow-board-page {
+<style scoped>
+.drawer-content {
+  padding: 0 20px 20px 20px;
+}
+
+.compare-card {
+  margin-bottom: 20px;
+}
+
+.compare-header {
   display: flex;
-  height: calc(100vh - 100px);
-  background: #f0f2f5;
+  justify-content: space-between;
+  align-items: center;
+}
 
-  .left-panel {
-    width: 260px;
-    background: #fff;
-    border-right: 1px solid #e8e8e8;
-    display: flex;
-    flex-direction: column;
+.diff-result-card {
+  margin-bottom: 20px;
+}
 
-    .tree-header {
-      padding: 15px;
-      border-bottom: 1px solid #e8e8e8;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+.diff-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 
-    .search-box {
-      padding: 10px 15px;
-      border-bottom: 1px solid #e8e8e8;
-    }
+.diff-content {
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  background-color: #f5f5f5;
+  padding: 15px;
+  border-radius: 4px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
 
-    .tree-content {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px;
-    }
+.diff-content >>> table {
+  width: 100%;
+  border-collapse: collapse;
+}
 
-    .custom-tree-node {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      font-size: 14px;
-      padding-right: 8px;
-    }
+.diff-content >>> td {
+  padding: 2px 5px;
+  word-break: break-all;
+}
 
-    .node-count {
-      margin-left: 5px;
-      color: #999;
-      font-size: 12px;
-    }
-
-    .node-actions {
-      margin-left: auto;
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-
-    .custom-tree-node:hover .node-actions {
-      opacity: 1;
-    }
-  }
-
-  .right-panel {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
-
-    .board-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-
-      .board-title {
-        font-weight: bold;
-        font-size: 15px;
-      }
-    }
-
-    .search-card {
-      margin-bottom: 10px;
-    }
-
-    .card-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .flow-card {
-      width: 480px;
-
-      ::v-deep .el-card__header {
-        padding: 6px 10px;
-      }
-
-      ::v-deep .el-card__body {
-        padding: 6px;
-      }
-    }
-
-    .flow-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-
-      .el-button {
-        padding: 0;
-      }
-    }
-  }
+.config-list-card {
+  margin-bottom: 20px;
 }
 </style>
