@@ -37,7 +37,10 @@
             <span class="sum-badge sum-p2" v-if="outerItem.summary.p2">P2×{{ outerItem.summary.p2 }}</span>
             <span class="sum-badge sum-p3" v-if="outerItem.summary.p3">P3×{{ outerItem.summary.p3 }}</span>
             <span class="sum-badge sum-muted" v-if="outerItem.summary.muted">静默×{{ outerItem.summary.muted }}</span>
-            <span class="sum-total">共 {{ outerItem.summary.total }} 条</span>
+            <!-- 数的是聚合告警条数（一个窗口段一条），不是日志条数 ——
+                 展开后每个子项的"N 条日志"才是日志量，一条告警底下可能
+                 有十几条 -->
+            <span class="sum-total">共 {{ outerItem.summary.total }} 条告警</span>
           </div>
           <!-- 按设备看这段时间的全部日志。和子项那个"查看详情"不一样：
                那个只给某条告警自己的日志（按指纹），这个把窗口内这台设备
@@ -107,7 +110,10 @@
                 <div class="inner-meta-row">
                   <span class="meta-code" :title="innerItem.keyword || '-'">{{ innerItem.keyword || '-' }}</span>
                   <span class="meta-sep">·</span>
-                  <span>{{ innerItem.counter || 0 }} 条</span>
+                  <!-- alarm_list.counter：这一条告警底下有几条原始日志
+                       （一次端口 down 会打 2~3 条、设备发两遍就翻倍）。
+                       和外层卡片的"共 N 条告警"不是一个量级 -->
+                  <span>{{ innerItem.counter || 0 }} 条日志</span>
                   <span class="meta-sep">·</span>
                   <span>{{ formatRange(innerItem.first_seen, innerItem.last_seen) }}</span>
                   <span class="meta-sep">·</span>

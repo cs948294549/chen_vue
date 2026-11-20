@@ -10,6 +10,15 @@
         <span class="card-title-text">{{ cardTitle }}</span>
         <!-- 右侧额外内容（支持 HTML/DOM，添加自定义样式） -->
         <span class="log-count-tip">共 {{ logData.length }} 条日志</span>
+        <!-- 复制全部：粘到工单/聊天里用，只拼 msg 原文，一行一条 -->
+        <el-button
+          v-if="logData.length > 0"
+          class="copy-all-btn"
+          type="text"
+          icon="el-icon-document-copy"
+          size="mini"
+          @click="copyAll"
+        >复制全部</el-button>
       </div>
     </template>
 
@@ -55,6 +64,13 @@
           <span class="handler-name" v-if="log.event_code" :title="log.event_code">{{ log.event_code }}</span>
           <span class="handler-name-placeholder" v-else></span>
           <span class="handler-msg">{{ log.msg }}</span>
+          <!-- 单条复制：比划选可靠，拿到的一定是完整的 msg 原文。
+               平时淡着，鼠标移到这一行才显出来，不抢视线 -->
+          <i
+            class="el-icon-document-copy copy-one-btn"
+            title="复制这条日志"
+            @click="copyOne(log.msg)"
+          ></i>
         </div>
       </div>
     </el-scrollbar>
@@ -126,6 +142,61 @@ export default {
       const minutes = date.getMinutes().toString().padStart(2, '0');
       const seconds = date.getSeconds().toString().padStart(2, '0');
       return `${hours}:${minutes}:${seconds}`;
+    },
+
+    /** 复制单条日志的 msg 原文 */
+    copyOne(msg) {
+      this.writeClipboard(String(msg || ''), '已复制这条日志');
+    },
+
+    /** 复制全部，一行一条，只要 msg */
+    copyAll() {
+      const text = this.formattedLogData.map(log => log.msg).join('\n');
+      this.writeClipboard(text, '已复制 ' + this.formattedLogData.length + ' 条日志');
+    },
+
+    /**
+     * 写剪贴板
+     *
+     * 两条路，不能只用 navigator.clipboard —— 那个 API 只在 HTTPS 或
+     * localhost 下存在，看板跑在内网 HTTP 上时它是 undefined，点了没反应
+     * 也不报错。所以拿不到就退回 execCommand 那套老办法（临时 textarea
+     * + 选中 + copy），虽然已经标废弃，但在 HTTP 页面上它才是能用的那个。
+     */
+    writeClipboard(text, okMsg) {
+      if (!text) {
+        this.$message({ type: 'warning', message: '没有可复制的内容' });
+        return;
+      }
+      const done = () => this.$message({ type: 'success', message: okMsg });
+      const fail = () => this.$message({ type: 'error', message: '复制失败，请手动选中' });
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => this.fallbackCopy(text, done, fail));
+        return;
+      }
+      this.fallbackCopy(text, done, fail);
+    },
+
+    /** HTTP 页面下的兜底实现 */
+    fallbackCopy(text, done, fail) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      // 放在视口外，不能用 display:none —— 那样选不中
+      area.style.position = 'fixed';
+      area.style.top = '-9999px';
+      area.setAttribute('readonly', 'readonly');
+      document.body.appendChild(area);
+      try {
+        area.select();
+        area.setSelectionRange(0, text.length);
+        document.execCommand('copy') ? done() : fail();
+      } catch (err) {
+        console.log(err);
+        fail();
+      } finally {
+        document.body.removeChild(area);
+      }
     }
   }
 };
@@ -217,9 +288,41 @@ export default {
 }
 
 /* 日志数量提示 */
+/* 标题靠左，计数和复制按钮靠右。原来没给样式，三个元素行内挤在一起 */
+.card-header-container {
+  display: flex;
+  align-items: center;
+}
+
 .log-count-tip {
   font-size: 12px;
   color: #909399;
+  margin-left: auto;
+}
+
+.copy-all-btn {
+  margin-left: 12px;
+  padding: 0;
+}
+
+/* 单条复制：平时透明，鼠标移到这一行才显出来。
+   常显会在每行末尾多一列图标，扫日志时碍眼 */
+.copy-one-btn {
+  flex-shrink: 0;
+  margin-left: 8px;
+  padding: 2px;
+  color: #90a4ae;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.log-item:hover .copy-one-btn {
+  opacity: 1;
+}
+
+.copy-one-btn:hover {
+  color: #4fc3f7;
 }
 
 /* 时间和事件码：定宽 + 不参与选中
