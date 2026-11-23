@@ -365,17 +365,8 @@ export default {
   },
   computed: {
     vendorText() {
-      const desc = this.device_info.sysdesc || ""
-      const list = [
-        [/h3c/i, "H3C"], [/huawei/i, "Huawei"], [/huarong/i, "Huarong"], [/cisco/i, "Cisco"],
-        [/ruijie/i, "Ruijie"], [/arista/i, "Arista"], [/juniper/i, "Juniper"]
-      ]
-      for (let i = 0; i < list.length; i++) {
-        if (list[i][0].test(desc)) {
-          return list[i][1]
-        }
-      }
-      return ""
+      const vendor = this.device_info.vendor || ""
+      return vendor === "unknown" ? "" : vendor
     },
     portStats() {
       let up = 0
@@ -975,21 +966,18 @@ export default {
         "arista": "## arista\nshow int 接口 trans csv收发光\nshow inventory 查sn\nshow ip bgp summary vrf all 查bgp vrf邻居\nshow ip bgp neighbors 1.1.1.1 advertised-routes\nshow environment power电源\nshow system envir cooling风扇",
         "juniper": "## Juniper\nshow chassis hardware detail 查sn\nshow chassis fpc\n"
       }
-      if(/h3c/ig.test(this.device_info["sysdesc"])){
-        this.cmd_promot=exec_promot_dict["h3c"]
-      }else if(/huawei/ig.test(this.device_info["sysdesc"])|/huarong/ig.test(this.device_info["sysdesc"])){
-        this.cmd_promot=exec_promot_dict["huawei"]
-      }else if(/cisco/ig.test(this.device_info["sysdesc"])){
-        this.cmd_promot=exec_promot_dict["cisco"]
-      }else if(/ruijie/ig.test(this.device_info["sysdesc"])){
-        this.cmd_promot=exec_promot_dict["ruijie"]
-      }else if(/arista/ig.test(this.device_info["sysdesc"])){
-        this.cmd_promot=exec_promot_dict["arista"]
-      }else if(/juniper/ig.test(this.device_info["sysdesc"])){
-        this.cmd_promot=exec_promot_dict["juniper"]
-      }else{
-        this.cmd_promot=exec_promot_dict["h3c"]
+      // 后端 vendor 字段 → 命令提示，同命令风格的厂商共用一份，未命中按华三显示
+      const promot_key = {
+        "h3c": "h3c",
+        "huawei": "huawei",
+        "cisco_nx": "cisco",
+        "cisco_ios": "cisco",
+        "cisco_xr": "cisco-xr",
+        "ruijie": "ruijie",
+        "arista": "arista",
+        "juniper": "juniper"
       }
+      this.cmd_promot = exec_promot_dict[promot_key[this.device_info["vendor"]]] || exec_promot_dict["h3c"]
     },
 
     run_dev_cmds(){
@@ -1035,11 +1023,9 @@ export default {
       }
       this.dialog_flow=false
       this.flow_p_info=temp
-      if(/(h3c)|(huawei)|(huarong)/i.test(this.device_info["sysdesc"])){
-        this.flow_interval=6
-      }else{
-        this.flow_interval=16
-      }
+      // 华三/华为计数器刷新快，采集间隔可以短一些
+      const vendor = this.device_info["vendor"]
+      this.flow_interval = (vendor === "h3c" || vendor === "huawei") ? 6 : 16
       this.dialog_flow=true
     },
     showXterm(){

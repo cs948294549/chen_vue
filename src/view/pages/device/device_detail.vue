@@ -524,14 +524,8 @@ export default {
   },
   computed: {
     vendor () {
-      const desc = this.device_info.sysdesc || ""
-      if(/h3c/i.test(desc)) return "H3C"
-      if(/huawei|huarong/i.test(desc)) return "Huawei"
-      if(/cisco/i.test(desc)) return "Cisco"
-      if(/ruijie/i.test(desc)) return "Ruijie"
-      if(/arista/i.test(desc)) return "Arista"
-      if(/juniper/i.test(desc)) return "Juniper"
-      return ""
+      const vendor = this.device_info.vendor || ""
+      return vendor === "unknown" ? "" : vendor
     },
     portStats () {
       const stats = {total: this.port_info.length, up: 0, down: 0, adminDown: 0, lldp: 0, withIp: 0}
@@ -1038,8 +1032,18 @@ export default {
         "arista": "## arista\nshow int 接口 trans csv收发光\nshow inventory 查sn\nshow ip bgp summary vrf all 查bgp vrf邻居\nshow ip bgp neighbors 1.1.1.1 advertised-routes\nshow environment power电源\nshow system envir cooling风扇",
         "juniper": "## Juniper\nshow chassis hardware detail 查sn\nshow chassis fpc\n"
       }
-      const vendorKey = this.vendor ? this.vendor.toLowerCase() : "h3c"
-      this.cmd_promot = exec_promot_dict[vendorKey] || exec_promot_dict["h3c"]
+      // 后端 vendor 字段 → 命令提示，同命令风格的厂商共用一份，未命中按华三显示
+      const promot_key = {
+        "h3c": "h3c",
+        "huawei": "huawei",
+        "cisco_nx": "cisco",
+        "cisco_ios": "cisco",
+        "cisco_xr": "cisco-xr",
+        "ruijie": "ruijie",
+        "arista": "arista",
+        "juniper": "juniper"
+      }
+      this.cmd_promot = exec_promot_dict[promot_key[this.device_info["vendor"]]] || exec_promot_dict["h3c"]
     },
 
     run_dev_cmds(){
@@ -1079,11 +1083,9 @@ export default {
       }
       this.dialog_flow=false
       this.flow_p_info=temp
-      if(/(h3c)|(huawei)|(huarong)/i.test(this.device_info["sysdesc"])){
-        this.flow_interval=6
-      }else{
-        this.flow_interval=16
-      }
+      // 华三/华为计数器刷新快，采集间隔可以短一些
+      const vendor = this.device_info["vendor"]
+      this.flow_interval = (vendor === "h3c" || vendor === "huawei") ? 6 : 16
       this.dialog_flow=true
     },
     //历史流量（Zabbix，按 35d 保留期分段取 history / trend）

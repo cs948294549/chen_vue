@@ -268,6 +268,7 @@
 import aclApi from '@/api/mapis/acl_interface'
 import EntryEditorDialog from '@/view/pages/policy_manage/components/EntryEditorDialog.vue'
 import { addrSpecText, portSpecText, blankEntry, formatTimestamp } from '@/view/pages/policy_manage/utils/spec_format'
+import { vendorTagType } from '@/utils/vendor.js'
 
 export default {
   name: 'AclRule',
@@ -463,9 +464,7 @@ export default {
     checkDeviceSelectable(row) {
       return row.match_status === 'drifted'
     },
-    vendorTagType(vendor) {
-      return { cisco_nx: 'primary', cisco_ios: 'success', cisco_xr: 'warning', h3c: 'info', huawei: 'danger' }[vendor] || ''
-    },
+    vendorTagType,
 
     // ==================== 配置差异对比 ====================
 

@@ -392,6 +392,7 @@
 <script>
 import aclApi from '@/api/mapis/acl_interface'
 import { PORT_OP_OPTIONS, PORT_OP_ARITY } from '@/view/pages/policy_manage/utils/spec_format'
+import { vendorTagType } from '@/utils/vendor.js'
 
 export default {
   name: 'PortGroupRule',
@@ -508,16 +509,7 @@ export default {
       return map[status] || ''
     },
 
-    getVendorTagType(vendor) {
-      const typeMap = {
-        'cisco_nx': 'primary',
-        'cisco_ios': 'success',
-        'cisco_xr': 'warning',
-        'h3c': 'info',
-        'huawei': 'danger'
-      }
-      return typeMap[vendor] || ''
-    },
+    getVendorTagType: vendorTagType,
 
     formatTime(timestamp) {
       if (!timestamp) return '-'

@@ -267,6 +267,7 @@
 <script>
 import aclApi from '@/api/mapis/acl_interface'
 import policyIssueApi from '@/api/mapis/policy_issue_interface'
+import { vendorTagType } from '@/utils/vendor.js'
 
 export default {
   name: 'PortGroupRecords',
@@ -394,16 +395,7 @@ export default {
       return 'ipv4'
     },
 
-    getVendorTagType(vendor) {
-      const typeMap = {
-        'cisco_nx': 'primary',
-        'cisco_ios': 'success',
-        'cisco_xr': 'warning',
-        'h3c': 'info',
-        'huawei': 'danger'
-      }
-      return typeMap[vendor] || ''
-    },
+    getVendorTagType: vendorTagType,
 
     formatTime(timestamp) {
       if (!timestamp) return '-'

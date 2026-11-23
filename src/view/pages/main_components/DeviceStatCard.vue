@@ -70,6 +70,7 @@
 
 <script>
 import collectorApi from '@/api/mapis/collector_interface.js'
+import { vendorTagType } from '@/utils/vendor.js'
 
 export default {
   name: 'DeviceStatCard',
@@ -116,7 +117,7 @@ export default {
           return {
             ...v,
             name: name,
-            type: this.getVendorType(v.name)
+            type: vendorTagType(v.name)
           }
         })
 
@@ -125,17 +126,6 @@ export default {
         console.error('加载设备统计失败:', err)
         this.loading = false
       })
-    },
-
-    getVendorType (vendor) {
-      const lowerVendor = vendor.toLowerCase()
-      if (lowerVendor.includes('cisco')) return 'primary'
-      if (lowerVendor.includes('huawei') || lowerVendor.includes('huarong')) return 'danger'
-      if (lowerVendor.includes('h3c')) return ''
-      if (lowerVendor.includes('ruijie')) return 'warning'
-      if (lowerVendor.includes('arista')) return 'success'
-      if (lowerVendor.includes('juniper')) return 'info'
-      return ''
     },
 
     // 弹框用 dangerouslyUseHTMLString 渲染，设备名等字段需转义

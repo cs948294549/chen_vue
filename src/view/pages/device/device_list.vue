@@ -66,7 +66,7 @@
           <i class="el-icon-document-copy copy-btn" title="复制" @click="copyText(scope.row.ip)"></i>
         </template>
       </el-table-column>
-      <el-table-column label="厂商" width="90" align="center">
+      <el-table-column label="厂商" width="110" align="center">
         <template slot-scope="scope">
           <el-tag v-if="vendorOf(scope.row)" size="mini" :type="vendorOf(scope.row).type">{{ vendorOf(scope.row).name }}</el-tag>
           <span v-else class="empty-text">-</span>
@@ -263,15 +263,7 @@
   import config_api from "@/api/mapis/config_interface.js"
   import ConfigCompareDrawer from "./components/ConfigCompareDrawer.vue"
   import XLSX from 'xlsx'
-
-  const VENDORS = [
-    {reg: /h3c/i, name: "H3C", type: ""},
-    {reg: /huawei|huarong/i, name: "Huawei", type: "danger"},
-    {reg: /cisco/i, name: "Cisco", type: "primary"},
-    {reg: /ruijie/i, name: "Ruijie", type: "warning"},
-    {reg: /arista/i, name: "Arista", type: "success"},
-    {reg: /juniper/i, name: "Juniper", type: "info"},
-  ]
+  import {vendorOf} from "@/utils/vendor.js"
 
   export default {
     components:{ConfigCompareDrawer},
@@ -363,15 +355,7 @@
         this.updatePage()
       },
 
-      vendorOf(row){
-        const desc = row.sysdesc || ""
-        for(let i=0;i<VENDORS.length;i++){
-          if(VENDORS[i].reg.test(desc)){
-            return VENDORS[i]
-          }
-        }
-        return null
-      },
+      vendorOf,
       detailLink(ip){
         return {path: '/pages/device/device_detail', query: {dev: ip}}
       },

@@ -37,7 +37,7 @@
           <span class="mono">{{ scope.row.ip }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="厂商" width="80">
+      <el-table-column label="厂商" width="110">
         <template slot-scope="scope">
           <el-tag
             v-if="vendorOf(scope.row)"
@@ -53,6 +53,7 @@
 
 <script>
 import configApi from '@/api/mapis/config_interface.js'
+import { vendorOf } from '@/utils/vendor.js'
 
 export default {
   name: 'RecentChangesCard',
@@ -88,23 +89,7 @@ export default {
       })
     },
 
-    vendorOf (row) {
-      const vendorDefs = [
-        { reg: /h3c/i, name: 'H3C', type: '' },
-        { reg: /huawei|huarong/i, name: 'Huawei', type: 'danger' },
-        { reg: /cisco/i, name: 'Cisco', type: 'primary' },
-        { reg: /ruijie/i, name: 'Ruijie', type: 'warning' },
-        { reg: /arista/i, name: 'Arista', type: 'success' },
-        { reg: /juniper/i, name: 'Juniper', type: 'info' }
-      ]
-      const desc = row.sysdesc || ''
-      for (let i = 0; i < vendorDefs.length; i++) {
-        if (vendorDefs[i].reg.test(desc)) {
-          return vendorDefs[i]
-        }
-      }
-      return null
-    },
+    vendorOf,
 
     goToDetail (ip) {
       this.$router.push({ path: '/pages/device/device_detail', query: { dev: ip } })

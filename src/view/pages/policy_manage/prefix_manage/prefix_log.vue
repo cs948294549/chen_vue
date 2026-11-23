@@ -343,6 +343,7 @@
 <script>
 import prefixListApi from '@/api/mapis/prefix_list_interface'
 import policyIssueApi from '@/api/mapis/policy_issue_interface'
+import { vendorTagType } from '@/utils/vendor.js'
 
 export default {
   name: 'PrefixListRecords',
@@ -651,16 +652,7 @@ export default {
 
     // ==================== 工具方法 ====================
 
-    getVendorTagType(vendor) {
-      const typeMap = {
-        'cisco_nx': 'primary',
-        'cisco_ios': 'success',
-        'cisco_xr': 'warning',
-        'h3c': 'info',
-        'huawei': 'danger'
-      }
-      return typeMap[vendor] || ''
-    },
+    getVendorTagType: vendorTagType,
 
     copyFingerprint(fingerprint) {
       const input = document.createElement('input')
