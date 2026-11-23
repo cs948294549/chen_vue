@@ -2,6 +2,9 @@
   <div>
     <div>
       <el-button type="primary" @click="diag_flag=true;feature_rule=defaultRule();" size="mini">创建静默规则</el-button>
+      <!-- 命中次数是累计值，一直只增不减。调完规则想看"改完之后还命中吗"
+           就得先清零，否则新增的几次埋在累计里看不出来 -->
+      <el-button type="warning" @click="resetAllHits" :loading="isload" size="mini">清除全部命中计数</el-button>
     </div>
     <div>
       <div>
@@ -34,6 +37,7 @@
           v-bind:download_flag="false"
           @deleteRow="deleteRow"
           @updateRow="updateRow"
+          @resetHits="resetHits"
           >
         </tem_table>
       </div>
@@ -88,6 +92,7 @@
         ],
         tab_single_btns:[
           {"label":"修改","type":"primary","click":"updateRow"},
+          {"label":"清计数","type":"warning","click":"resetHits"},
           {"label":"删除","type":"danger","click":"deleteRow"}
         ],
 
@@ -213,6 +218,65 @@
             });
           }
           that.isload=false
+        }).catch(function (error) {
+            console.log(error)
+            that.isload=false
+            that.$message({
+              type: 'error',
+              message: '操作失败，请重试'
+            });
+        })
+      },
+
+      /**
+       * 清单条规则的命中计数
+       *
+       * 不用重启 switchlog：L8 的 persist() 只把增量 UPDATE 成
+       * `hit_count = hit_count + 增量`，归 0 之后不会把历史累计值加回来
+       */
+      resetHits(row){
+        this.$confirm('清除规则 ' + row.rule_id + ' 的命中计数（当前 '
+          + (row.hit_count || 0) + ' 次）？清完从 0 重新算', '提示', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }).then(() => {
+          this.doResetHits({"rule_id": row.rule_id})
+        }).catch(() => {})
+      },
+
+      /** 清全部规则的命中计数 */
+      resetAllHits(){
+        this.$confirm('清除全部静默规则的命中计数？清完从 0 重新算', '提示', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }).then(() => {
+          this.doResetHits({})
+        }).catch(() => {})
+      },
+
+      /**
+       * 真正发请求。清完重新查一次 —— 表格里的 hit_count 要跟着变成 0
+       * @param {Object} post_data 带 rule_id 清一条，空对象清全部
+       */
+      doResetHits(post_data){
+        let that = this
+        this.isload=true
+        alarm_api.resetMuteRuleHits(post_data, {}).then(function(response){
+          if(response.data.code==0){
+            that.$message({
+              type: 'success',
+              message: response.data.message || '已清除'
+            });
+            that.searchKey()
+          }else{
+            that.$message({
+              type: 'error',
+              message: '清除失败，原因:'+response.data.message
+            });
+            that.isload=false
+          }
         }).catch(function (error) {
             console.log(error)
             that.isload=false

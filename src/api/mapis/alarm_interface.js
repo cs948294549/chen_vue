@@ -15,6 +15,10 @@ export default {
   getBlacklist (data, params) {
     return axios.post("/alarm/get_blacklist", data, params)
   },
+  // 清命中计数：hit_count 归 0 重新算。rule_id 可选，不给就清全部
+  resetBlacklistHits (data, params) {
+    return axios.post("/alarm/reset_blacklist_hits", data, params)
+  },
 
   //解析规则接口（syslog_rule，L3匹配规则）
   addRule (data, params) {
@@ -70,6 +74,10 @@ export default {
   },
   getMuteRule (data, params) {
     return axios.post("/alarm/get_mute_rule", data, params)
+  },
+  // 清命中计数：hit_count 归 0 重新算。rule_id 可选，不给就清全部
+  resetMuteRuleHits (data, params) {
+    return axios.post("/alarm/reset_mute_rule_hits", data, params)
   },
 
   //告警相关接口

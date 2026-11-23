@@ -49,6 +49,19 @@
         </el-form>
       </el-row>
     </div>
+    <!-- 结果被截断时必须说清楚：下面的统计条、分组数都只是这 N 条的口径，
+         不是时间范围内的全量。不提示的话会按截断后的数据下结论 -->
+    <div class="history-truncated-tip" v-if="historyTruncated">
+      时间范围内的告警超过 {{ historyLimit }} 条，这里只显示最近的 {{ historyLimit }} 条，
+      下面的统计也只统计这批。
+      <el-button
+        type="text"
+        size="mini"
+        :loading="historyLoadingAll"
+        @click="loadAllHistory"
+      >加载全部</el-button>
+      <span class="history-truncated-weak">（量大时浏览器会卡顿，也可以收窄时间范围或加筛选条件）</span>
+    </div>
     <!-- 级别统计条。统计的是本次查出来的这批历史告警，点卡片在结果里再筛 -->
     <AlarmStatsBar
       v-if="rawAlarmData.length > 0"
@@ -67,7 +80,7 @@
       <el-button @click="collapseAll" size="mini">全部折叠</el-button>
       <span class="op-spacer"></span>
       <span class="refresh-tip" v-if="rawAlarmData.length > 0">
-        共 {{ rawAlarmData.length }} 台设备，筛出 {{ nestedAlarmListData.length }} 台
+        共 {{ historyTotal }} 条告警 / {{ rawAlarmData.length }} 台设备，筛出 {{ nestedAlarmListData.length }} 台
       </span>
     </div>
 
@@ -88,6 +101,18 @@
     </div>
 
     <el-dialog title="查看详情" :visible.sync="diag_detail_show" width="60%" append-to-body>
+      <!-- 一条告警底下的日志条数就是列表里那个"N 条日志"（counter），
+           窗口长的事件码几千条是常事，所以这里也会被截断 -->
+      <div class="device-log-tip" v-if="serverLogTruncated">
+        这条告警底下的日志超过 {{ serverLogLimit }} 条，这里只显示最近的 {{ serverLogLimit }} 条。
+        <el-button
+          type="text"
+          size="mini"
+          :loading="serverLogLoadingAll"
+          @click="loadAllAlarmLogs"
+        >加载全部</el-button>
+        <span class="device-log-tip-weak">（量大时浏览器会卡顿）</span>
+      </div>
       <!-- 引入日志展示组件，传入日志数据 -->
       <LogDisplay
         :log-data="serverLogData"
@@ -99,8 +124,17 @@
 
     <!-- 设备级全部日志：不限指纹，含没产生告警的日志 -->
     <el-dialog :title="deviceLogTitle" :visible.sync="diag_device_log_show" width="70%" append-to-body>
+      <!-- 条数超上限时必须说清楚，不能静默截断 —— 看到 1000 条就以为
+           只有 1000 条是最糟的情况。"加载全部"带 no_limit 重查一次 -->
       <div class="device-log-tip" v-if="deviceLogTruncated">
-        日志条数超过上限，只显示最早的 500 条。要看全部请收窄时间范围或去 ES 查
+        日志条数超过 {{ deviceLogLimit }} 条，这里只显示最近的 {{ deviceLogLimit }} 条。
+        <el-button
+          type="text"
+          size="mini"
+          :loading="deviceLogLoadingAll"
+          @click="loadAllDeviceLogs"
+        >加载全部</el-button>
+        <span class="device-log-tip-weak">（量大时浏览器会卡顿，也可以收窄时间范围或去 ES 查）</span>
       </div>
       <LogDisplay
         :log-data="deviceLogData"
@@ -176,11 +210,30 @@ export default {
       //日志详情
       serverLogData: [],
       serverLogExpired: false,
+      // 单条告警下钻的截断状态。后端默认返回最近 1000 条
+      serverLogTruncated: false,
+      serverLogLimit: 0,
+      serverLogLoadingAll: false,
+      // 这次下钻的是哪条告警。"加载全部"要拿它重查一次
+      serverLogAlarmId: 0,
 
       // 设备级全部日志
       diag_device_log_show: false,
+      // 历史告警查询结果的截断状态。后端默认返回最近 2000 条
+      historyTruncated: false,
+      historyLimit: 0,
+      historyTotal: 0,
+      historyLoadingAll: false,
+      // 这次查的条件。"加载全部"要拿它带 no_limit 重查一次
+      historyQuery: null,
+
       deviceLogData: [],
       deviceLogTruncated: false,
+      // 后端实际用的条数上限，提示文案里要显示，所以存下来不写死
+      deviceLogLimit: 0,
+      deviceLogLoadingAll: false,
+      // 这次查的是哪台设备、哪段时间。"加载全部"要拿它重查一次
+      deviceLogQuery: null,
       deviceLogTitle: '设备日志',
 
       //操作历史记录
@@ -293,20 +346,55 @@ export default {
 
 
     },
+    /**
+     * 单条告警下钻：这条告警底下有哪些原子日志（按指纹 + 时间范围）
+     *
+     * 后端默认返回最近 1000 条，超了弹窗顶部给提示和"加载全部"的入口
+     */
     showDetail(item){
-      // console.log("查看日志详情==", item)
-      let that = this
-      let post_data = {}
-      post_data["alarm_id"]=item["alarm_id"]
-
       this.serverLogData=[]
       this.serverLogExpired=false
+      this.serverLogTruncated=false
+      this.serverLogLimit=0
+      this.serverLogLoadingAll=false
+      this.serverLogAlarmId=item["alarm_id"]
+      this.fetchAlarmLogs(false)
+    },
+
+    /**
+     * 点"加载全部"：带 no_limit 重查一次
+     */
+    loadAllAlarmLogs(){
+      if(!this.serverLogAlarmId) return
+      this.serverLogLoadingAll = true
+      this.fetchAlarmLogs(true)
+    },
+
+    /**
+     * 拉这条告警的原子日志。noLimit=true 时后端全量返回
+     * @param {Boolean} noLimit
+     */
+    fetchAlarmLogs(noLimit){
+      let that = this
+      if(!this.serverLogAlarmId) return
+      const post_data = {"alarm_id": this.serverLogAlarmId}
+      if(noLimit) post_data["no_limit"] = true
+
       alarm_api.getAlarmLogDetail(post_data,{}).then(function (response) {
+        that.serverLogLoadingAll = false
         if(response.data.code==0){
           const detail = response.data["data"] || {}
           that.serverLogData=detail["logs"] || []
           that.serverLogExpired=!!detail["expired"]
+          that.serverLogTruncated=!!detail["truncated"]
+          that.serverLogLimit=Number(detail["limit"]) || 0
           that.diag_detail_show=true
+          if(noLimit){
+            that.$message({
+              type: 'success',
+              message: '已加载全部 ' + that.serverLogData.length + ' 条'
+            });
+          }
         }else{
           that.$message({
             type: 'error',
@@ -315,38 +403,73 @@ export default {
         }
       })
       .catch(function (error) {
+        that.serverLogLoadingAll = false
         console.log(error)
       })
     },
 
     /**
      * 设备级全部日志：这台设备在告警窗口内的所有日志，不限指纹
+     *
+     * 后端不限时间跨度（历史页能筛出跨度很大的结果，原来超 1 天会被拒），
+     * 只限条数（默认 1000）。超了返回 truncated=True，弹窗顶部给提示和
+     * "加载全部"的入口
      * @param {Object} payload { ip, hostname, start_ts, end_ts }
      */
     showDeviceLogs(payload){
-      let that = this
       this.deviceLogData = []
       this.deviceLogTruncated = false
+      this.deviceLogLimit = 0
+      this.deviceLogLoadingAll = false
       this.deviceLogTitle = '设备日志 - ' + (payload.hostname || payload.ip)
-
-      alarm_api.getDeviceLogDetail({
+      // 存下来给"加载全部"重查用
+      this.deviceLogQuery = {
         ip: payload.ip,
         start_ts: payload.start_ts,
         end_ts: payload.end_ts
-      }, {}).then(function (response) {
+      }
+      this.fetchDeviceLogs(false)
+    },
+
+    /**
+     * 点"加载全部"：带 no_limit 重查一次
+     */
+    loadAllDeviceLogs(){
+      if(!this.deviceLogQuery) return
+      this.deviceLogLoadingAll = true
+      this.fetchDeviceLogs(true)
+    },
+
+    /**
+     * 拉设备日志。noLimit=true 时后端全量返回，不设条数上限
+     * @param {Boolean} noLimit
+     */
+    fetchDeviceLogs(noLimit){
+      let that = this
+      if(!this.deviceLogQuery) return
+      const post_data = Object.assign({}, this.deviceLogQuery)
+      if(noLimit) post_data["no_limit"] = true
+
+      alarm_api.getDeviceLogDetail(post_data, {}).then(function (response) {
+        that.deviceLogLoadingAll = false
         if(response.data.code==0){
           const detail = response.data["data"] || {}
           that.deviceLogData = detail["logs"] || []
           that.deviceLogTruncated = !!detail["truncated"]
+          that.deviceLogLimit = Number(detail["limit"]) || 0
           that.diag_device_log_show = true
           if(that.deviceLogData.length === 0){
             that.$message({
               type: 'info',
               message: '这段时间内没有日志记录（alarm_log 只留 7 天）'
             });
+          }else if(noLimit){
+            that.$message({
+              type: 'success',
+              message: '已加载全部 ' + that.deviceLogData.length + ' 条'
+            });
           }
         }else{
-          // 历史页能筛出跨度很大的结果，窗口超过 1 天后端会拒绝
           that.$message({
             type: 'error',
             message: '查询失败：'+response.data.message
@@ -354,6 +477,7 @@ export default {
         }
       })
       .catch(function (error) {
+        that.deviceLogLoadingAll = false
         console.log(error)
         that.$message({ type: 'error', message: '查询异常，请重试' })
       })
@@ -394,16 +518,56 @@ export default {
         post_data["end_time"]=parseInt(this.filter_end_time/1000)
       }
 
+      // 存下来给"加载全部"重查用
+      this.historyQuery = post_data
+      this.fetchHistory(false)
+    },
+
+    /**
+     * 点"加载全部"：带 no_limit 重查一次
+     */
+    loadAllHistory(){
+      if(!this.historyQuery) return
+      this.historyLoadingAll = true
+      this.fetchHistory(true)
+    },
+
+    /**
+     * 拉历史告警。noLimit=true 时后端全量返回，不设条数上限
+     *
+     * 后端不限时间跨度（原来限 1 天，"这周这个口报过几次"这种问题答不了），
+     * 只限条数（默认 2000，留最近的那批）
+     * @param {Boolean} noLimit
+     */
+    fetchHistory(noLimit){
+      let that = this
+      if(!this.historyQuery) return
+      const post_data = Object.assign({}, this.historyQuery)
+      if(noLimit) post_data["no_limit"] = true
+
       this.isload=true
       alarm_api.getHistoryAlarm(post_data,{}).then(function (response) {
+        that.historyLoadingAll = false
         if(response.data.code==0){
-          const newData = response.data["data"] || [];
+          // data 从数组改成了对象：{devices, truncated, limit, total}。
+          // truncated 不能放 data 外面 —— 后端 _dispatch 只透传 data
+          const detail = response.data["data"] || {};
+          const newData = detail["devices"] || [];
           // 保留数组引用，仅清空内容并添加新数据（避免子组件整体重渲染）
           that.rawAlarmData.splice(0);
           that.rawAlarmData.push(...newData);
+          that.historyTruncated = !!detail["truncated"]
+          that.historyLimit = Number(detail["limit"]) || 0
+          that.historyTotal = Number(detail["total"]) || 0
           // 换了查询条件就把统计条上的前端筛选清掉，否则新结果会被上一次
           // 选的级别挡住，看着像"查出来是空的"
           that.resetStatFilter();
+          if(noLimit){
+            that.$message({
+              type: 'success',
+              message: '已加载全部 ' + that.historyTotal + ' 条告警'
+            });
+          }
         }else{
           that.$message({
             type: 'error',
@@ -413,6 +577,7 @@ export default {
         that.isload=false
       })
       .catch(function (error) {
+        that.historyLoadingAll = false
         console.log(error)
         that.isload=false
       })
@@ -548,6 +713,29 @@ export default {
   background-color: #fdf6ec;
   border: 1px solid #faecd8;
   border-radius: 4px;
+}
+
+/* "加载全部"后面那句补充说明，弱化处理，不跟按钮抢 */
+.device-log-tip-weak {
+  color: #b88230;
+  font-size: 12px;
+}
+
+/* 查询结果被截断的提示。放在统计条上面 —— 统计口径跟着受影响，
+   得在看到统计之前就知道这批数据不全 */
+.history-truncated-tip {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #e6a23c;
+  background-color: #fdf6ec;
+  border: 1px solid #faecd8;
+  border-radius: 4px;
+}
+
+.history-truncated-weak {
+  color: #b88230;
+  font-size: 12px;
 }
 
 /* 操作按钮栏 */
