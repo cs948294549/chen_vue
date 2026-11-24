@@ -5,7 +5,8 @@
       :visible.sync="drawerVisible"
       direction="rtl"
       size="90%"
-      :before-close="handleClose">
+      :before-close="handleClose"
+      append-to-body>
       <div slot="title" class="drawer-title">
         <i class="el-icon-copy-document"></i>
         <span class="drawer-title-main">配置备份对比</span>
@@ -120,7 +121,8 @@
       :visible.sync="config_detail_dialog_visible"
       width="80%"
       top="5vh"
-      class="detail-dialog">
+      class="detail-dialog"
+      append-to-body>
       <el-input
         class="output-box"
         type="textarea"
@@ -140,7 +142,8 @@
       :visible.sync="diff_drawer_visible"
       direction="rtl"
       size="90%"
-      :before-close="handleDiffDrawerClose">
+      :before-close="handleDiffDrawerClose"
+      append-to-body>
       <div slot="title" class="drawer-title">
         <i class="el-icon-copy-document"></i>
         <span class="drawer-title-main">配置对比结果</span>

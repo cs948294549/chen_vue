@@ -175,7 +175,7 @@ import NetworkTopology from '@/components/topology/NetworkTopology.vue'
 import NodeFormDialog from './NodeFormDialog.vue'
 import EdgeFormDialog from './EdgeFormDialog.vue'
 import EdgeDetailDialog from './EdgeDetailDialog.vue'
-import DeviceDetailPanel from './DeviceDetailPanel.vue'
+import DeviceDetailPanel from '@/components/device/DeviceDetailPanel.vue'
 import collectorApi from '@/api/mapis/collector_interface'
 
 export default {

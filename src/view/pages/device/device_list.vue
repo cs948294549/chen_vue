@@ -261,7 +261,7 @@
 <script>
   import collector_api from "@/api/mapis/collector_interface.js"
   import config_api from "@/api/mapis/config_interface.js"
-  import ConfigCompareDrawer from "./components/ConfigCompareDrawer.vue"
+  import ConfigCompareDrawer from "@/components/device/ConfigCompareDrawer.vue"
   import XLSX from 'xlsx'
   import {vendorOf} from "@/utils/vendor.js"
 

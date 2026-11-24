@@ -47,6 +47,7 @@
       @collapsed-state-change="handleCollapsedStateChange"
       @bnt_event="handleEvent"
       @view-device-logs="showDeviceLogs"
+      @view-device-detail="showDeviceDetail"
     />
     <!-- 空态：区分"真没告警"和"筛选条件没匹配上" -->
     <div class="loading-tip" v-else>
@@ -162,6 +163,22 @@
       </el-form>
     </el-dialog>
 
+    <!-- 设备详情抽屉：和拓扑页共用 DeviceDetailPanel，只能通过关闭按钮关闭 -->
+    <el-drawer
+      :visible.sync="deviceDetailVisible"
+      direction="rtl"
+      size="70%"
+      custom-class="alarm-device-drawer"
+      :wrapperClosable="false"
+      destroy-on-close
+      append-to-body>
+      <div slot="title" class="drawer-title">
+        <i class="el-icon-monitor"></i>设备详情
+        <span class="drawer-ip">{{ deviceDetailIp }}</span>
+        <el-button type="text" size="mini" icon="el-icon-top-right" @click="openFullDetail">在新页面打开</el-button>
+      </div>
+      <DeviceDetailPanel v-if="deviceDetailVisible" :ip="deviceDetailIp"></DeviceDetailPanel>
+    </el-drawer>
 
   </div>
 </template>
@@ -173,13 +190,14 @@ import NestedCollapseAlarmList from './alarm_sub/NestedCollapseAlarmList.vue';
 import LogDisplay from './alarm_sub/LogDisplay.vue';
 // 级别统计条，和历史告警页共用
 import AlarmStatsBar from './alarm_sub/AlarmStatsBar.vue';
+import DeviceDetailPanel from '@/components/device/DeviceDetailPanel.vue';
 import alarm_api from "@/api/mapis/alarm_interface.js"
 import { downloadFile } from '@/utils/downloadUtil';
 
 export default {
   name: 'ParentNestedAlarm',
   components: {
-    NestedCollapseAlarmList,LogDisplay,AlarmStatsBar
+    NestedCollapseAlarmList,LogDisplay,AlarmStatsBar,DeviceDetailPanel
   },
   data() {
     return {
@@ -210,6 +228,10 @@ export default {
       // 这次查的是哪台设备、哪段时间。"加载全部"要拿它重查一次
       deviceLogQuery: null,
       deviceLogTitle: '设备日志',
+
+      // 设备详情抽屉
+      deviceDetailVisible: false,
+      deviceDetailIp: '',
       // 接口返回的原始分组数据。页面展示的 nestedAlarmListData 由它过滤出来，
       // 筛选条件变化时不用重新请求
       rawAlarmData: [],
@@ -457,6 +479,22 @@ export default {
       if(!this.deviceLogQuery) return
       this.deviceLogLoadingAll = true
       this.fetchDeviceLogs(true)
+    },
+
+    /**
+     * 打开设备详情抽屉（与拓扑页共用 DeviceDetailPanel）
+     * @param {Object} payload { ip }
+     */
+    showDeviceDetail(payload){
+      const ip = payload && payload.ip
+      if(!ip) return
+      this.deviceDetailIp = ip
+      this.deviceDetailVisible = true
+    },
+    openFullDetail(){
+      if(!this.deviceDetailIp) return
+      const route = this.$router.resolve({ path: '/pages/device/device_detail', query: { dev: this.deviceDetailIp } })
+      window.open(route.href, '_blank')
     },
 
     /**
@@ -992,5 +1030,38 @@ export default {
 .device-log-tip-weak {
   color: #b88230;
   font-size: 12px;
+}
+
+/* 设备详情抽屉 */
+.drawer-title {
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+.drawer-title > i {
+  margin-right: 6px;
+  color: #409eff;
+}
+.drawer-ip {
+  margin: 0 12px 0 10px;
+  font-size: 13px;
+  font-weight: normal;
+  color: #606266;
+  font-family: Menlo, Consolas, "Courier New", monospace;
+}
+</style>
+
+<style>
+/* 抽屉 append-to-body，需非 scoped 样式 */
+.alarm-device-drawer .el-drawer__header {
+  margin-bottom: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid #ebeef5;
+}
+.alarm-device-drawer .el-drawer__body {
+  padding: 16px 20px;
+  overflow-y: auto;
 }
 </style>

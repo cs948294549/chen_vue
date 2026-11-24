@@ -53,6 +53,15 @@
             plain
             @click.stop="viewDeviceLogs(outerItem)"
           >全部日志</el-button>
+          <!-- 快速打开设备详情抽屉：和"全部日志"并排，不展开子告警也能看 -->
+          <el-button
+            class="outer-detail-btn"
+            type="primary"
+            icon="el-icon-monitor"
+            size="mini"
+            plain
+            @click.stop="viewDeviceDetail(outerItem)"
+          >设备详情</el-button>
           <!-- 外层折叠/展开按钮 -->
           <div class="outer-toggle-btn" :class="{ active: outerItem.isExpanded || false }">
             ▶
@@ -335,6 +344,14 @@ export default {
     },
 
     /**
+     * 快速查看设备详情：只传 ip，具体查询交给父组件的 DeviceDetailPanel
+     */
+    viewDeviceDetail(outerItem) {
+      if (!outerItem || !outerItem.ip) return;
+      this.$emit('view-device-detail', { ip: outerItem.ip });
+    },
+
+    /**
      * 时间范围：同一天只在末端显示时分秒，跨天两头都带日期
      */
     formatRange(first, last) {
@@ -570,6 +587,12 @@ export default {
 
 /* 设备级"全部日志"按钮，和折叠箭头之间留点距离 */
 .outer-log-btn {
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+
+/* 设备详情按钮，紧挨着"全部日志" */
+.outer-detail-btn {
   margin-right: 10px;
   flex-shrink: 0;
 }
