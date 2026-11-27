@@ -39,6 +39,10 @@ export default {
   getGateV6List (data, params) {
     return axios.post("/collector/gates_v6", data, params)
   },
+  // 文本 IP 翻译：每行第一个 IP 后补 (归属)，交换机优先，查不到再查服务器
+  transIP (data, params) {
+    return axios.post("/collector/trans_ip", data, params)
+  },
   getMACList (data, params) {
     return axios.post("/collector/get_torarp", data, params)
   },

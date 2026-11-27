@@ -350,7 +350,7 @@
       </div>
     </el-dialog>
 
-    <el-dialog :title="'远程连接 - ' + webssh_target" :visible.sync="dialog_webssh" width="60%" append-to-body>
+    <el-dialog :title="'远程连接 - ' + webssh_target" :visible.sync="dialog_webssh" width="920px" append-to-body>
       <ssh_card
         v-if="dialog_webssh"
         v-bind:target_ip="webssh_target"

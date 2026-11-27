@@ -1,30 +1,25 @@
 <template>
-  <div>
-    <div style="display: flex;justify-content: space-between;width:100%">
-      <div>
-        <span>{{target_ip}}</span>
-      </div>
+  <div class="ssh-card">
+    <div class="ssh-head">
+      <span class="ssh-ip">{{target_ip}}</span>
       <div>
         <el-button size="mini" type="text" @click="downloadTask(target_ip)">下载日志</el-button>
         <el-button size="mini" icon="el-icon-close" type="plain" circle @click="closeWeb(target_ip)"></el-button>
       </div>
     </div>
-    <div :id="'xterm_'+target_ip" class="xterm" style="width: 800px;"></div>
-    <div>
-      <el-divider style="margin: 5px 0;"></el-divider>
-      <div style="display: flex;">
-        <el-input
-          type="textarea"
-          :rows='2'
-          resize="none"
-          placeholder="粘贴的命令在此出入"
-          v-model="cmd_edit"
-          @keyup.enter.native="sendAll"
-          clearable></el-input>
-        <div style="margin: auto 0;">
-          <el-button size="mini" type="text" @click="sendAll">发送</el-button>
-        </div>
-      </div>
+    <div class="xterm-box">
+      <div :id="'xterm_'+target_ip"></div>
+    </div>
+    <div class="ssh-input">
+      <el-input
+        type="textarea"
+        :rows='2'
+        resize="none"
+        placeholder="粘贴的命令在此出入"
+        v-model="cmd_edit"
+        @keyup.enter.native="sendAll"
+        clearable></el-input>
+      <el-button size="mini" type="primary" plain @click="sendAll">发送</el-button>
     </div>
   </div>
 
@@ -332,5 +327,36 @@
   }
 </script>
 
-<style>
+<style scoped>
+.ssh-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.ssh-ip {
+  font-weight: 600;
+  color: #303133;
+}
+
+/* xterm 自身不带内边距，文本会贴着容器边框，这里由外层盒子补出间隔 */
+.xterm-box {
+  padding: 10px 12px;
+  background: #000;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.ssh-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ssh-input .el-textarea {
+  flex: 1;
+}
 </style>
