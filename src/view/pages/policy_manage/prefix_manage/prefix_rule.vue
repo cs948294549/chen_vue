@@ -323,6 +323,14 @@
               </el-radio-button>
             </el-radio-group>
             <el-button
+              size="mini"
+              plain
+              icon="el-icon-download"
+              style="margin-right: 10px;"
+              @click="handleExportDevices">
+              下载 Excel
+            </el-button>
+            <el-button
               v-if="selectedDevices.length > 0"
               type="warning"
               size="small"
@@ -456,6 +464,7 @@
 <script>
 import prefixListApi from '@/api/mapis/prefix_list_interface'
 import { vendorTagType } from '@/utils/vendor.js'
+import { exportDeviceListExcel } from '@/view/pages/policy_manage/utils/export_devices'
 
 export default {
   name: 'PrefixListStandards',
@@ -738,6 +747,17 @@ export default {
 
     handleDeviceSelectionChange(selection) {
       this.selectedDevices = selection
+    },
+    // 导出当前筛选下的设备配置列表
+    handleExportDevices() {
+      const devices = this.filteredManageDeviceList
+      if (!devices.length) {
+        this.$message.warning('当前列表没有可导出的设备')
+        return
+      }
+      const standard = this.currentManageStandard || {}
+      exportDeviceListExcel(devices, standard.name)
+      this.$message.success(`已导出 ${devices.length} 台设备`)
     },
 
     checkDeviceSelectable(row) {

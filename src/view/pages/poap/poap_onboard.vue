@@ -152,7 +152,7 @@
             <el-collapse-item v-for="(g, gi) in inputData.groups" :key="gi" :name="String(gi)">
               <template slot="title">
                 <span class="group-title-new">
-                  <el-tag size="mini" type="primary">{{ g.unit_name || `单元 ${gi + 1}` }}</el-tag>
+                  <el-tag size="mini" type="primary">{{ g._unit_name || `单元 ${gi + 1}` }}</el-tag>
                   <el-tag size="mini" type="info">{{ g.business_type || '-' }}</el-tag>
                   <el-tag size="mini">{{ g.devices ? g.devices.length : 0 }} 台</el-tag>
                   <el-button type="text" size="mini" icon="el-icon-delete" class="del-btn"
@@ -161,6 +161,12 @@
               </template>
 
               <el-form label-width="140px" size="mini" class="dyn-group-form">
+                <!-- 单元固定字段：单元名称，作为意图里的 _unit_name -->
+                <el-form-item label="单元名称">
+                  <el-input :value="g._unit_name" size="mini" style="width:220px"
+                            placeholder="单元名称，如 mdu-01"
+                            @input="v => $set(g, '_unit_name', v)"></el-input>
+                </el-form-item>
                 <template v-for="p in groupParams">
                   <!-- 普通字段 -->
                   <el-row v-if="!['port-list','string-list','json-text','table'].includes(p.type)"
@@ -285,12 +291,12 @@
                   </el-form-item>
                 </template>
 
-                <!-- 设备级折叠卡片：按最小扩张单元固定生成，设备级参数在卡片内填 -->
-                <el-form-item v-if="hasDeviceLevel" label="设备">
+                <!-- 设备级折叠卡片：按最小扩张单元固定生成，主机名/SN 必填，设备级参数在卡片内填 -->
+                <el-form-item v-if="g.devices && g.devices.length" label="设备">
                   <el-collapse :value="deviceExpandKeys(gi)" @change="v => setDeviceExpandKeys(gi, v)">
                     <el-collapse-item v-for="(d, di) in g.devices" :key="di" :name="String(di)">
                       <template slot="title">
-                        <el-tag size="mini" type="primary">设备 {{ d.member_id }}</el-tag>
+                        <el-tag size="mini" type="primary">设备 {{ d._member_id }}</el-tag>
                         <span class="dev-title-name">{{ d._hostname || '未命名' }}</span>
                       </template>
 
@@ -466,16 +472,34 @@
           <div class="panel">
             <div class="panel-head">
               设备意图（{{ intents.length }} 台）
+              <el-button type="text" size="mini" @click="openImport" style="float:right;padding:0">
+                导入全部意图 JSON
+              </el-button>
             </div>
             <el-table :data="intents" border size="mini" height="300"
                       highlight-current-row @current-change="selectIntent">
-              <el-table-column prop="hostname" label="主机名" width="210" show-overflow-tooltip></el-table-column>
-              <el-table-column label="厂商" width="90" align="center">
+              <el-table-column key="hostname" prop="_hostname" label="主机名"
+                               min-width="170" show-overflow-tooltip>
+                <template slot-scope="s">{{ s.row._hostname || '—' }}</template>
+              </el-table-column>
+              <el-table-column key="unit" prop="_unit_name" label="单元"
+                               min-width="110" show-overflow-tooltip>
+                <template slot-scope="s">{{ s.row._unit_name || '—' }}</template>
+              </el-table-column>
+              <el-table-column key="member" prop="_member_id" label="序号"
+                               width="60" align="center">
+                <template slot-scope="s">{{ s.row._member_id }}</template>
+              </el-table-column>
+              <el-table-column key="sn" prop="_sn" label="序列号"
+                               min-width="130" show-overflow-tooltip>
+                <template slot-scope="s">{{ s.row._sn || '—' }}</template>
+              </el-table-column>
+              <el-table-column key="vendor" label="厂商" width="90" align="center">
                 <template slot-scope="s">
                   <el-tag size="mini" :type="vendorTagType(s.row.vendor)">{{ s.row.vendor }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="模式" width="75" align="center">
+              <el-table-column key="mode" label="模式" width="75" align="center">
                 <template slot-scope="s">
                   <el-tag size="mini" :type="s.row.mode === 'create' ? 'success' : 'warning'">
                     {{ s.row.mode === 'create' ? '新建' : '增量' }}
@@ -488,7 +512,7 @@
           <div class="panel" style="margin-top:12px">
             <div class="panel-head">
               意图 JSON
-              <span class="head-extra" v-if="currentIntent">{{ currentIntent.hostname }}</span>
+              <span class="head-extra" v-if="currentIntent">{{ currentIntent._hostname }}</span>
               <el-button type="text" size="mini" @click="copyJson" style="float:right;padding:0">复制</el-button>
             </div>
             <pre class="json-view">{{ currentIntentJson }}</pre>
@@ -516,12 +540,12 @@
               <div class="batch-note">{{ b.note }}</div>
               <div class="batch-devs">
                 <div v-for="(d, di) in b.devices" :key="di"
-                     :class="['batch-dev', currentRender && currentRender.hostname === d.hostname ? 'active' : '']"
+                     :class="['batch-dev', currentRender && currentRender._hostname === d._hostname ? 'active' : '']"
                      @click="selectRender(d)">
                   <el-tag size="mini" :type="d.mode === 'create' ? 'success' : 'warning'">
                     {{ d.mode === 'create' ? '新建' : '增量' }}
                   </el-tag>
-                  <span class="dev-name">{{ d.hostname }}</span>
+                  <span class="dev-name">{{ d._hostname }}</span>
                 </div>
               </div>
             </div>
@@ -540,7 +564,7 @@
             <div class="panel-head">
               渲染配置
               <span class="head-extra" v-if="currentRender">
-                {{ currentRender.hostname }}
+                {{ currentRender._hostname }}
                 <el-tag size="mini" :type="vendorTagType(currentRender.vendor)">{{ currentRender.vendor }}</el-tag>
                 <el-tag size="mini" type="info">{{ renderLineCount }} 行</el-tag>
               </span>
@@ -568,6 +592,22 @@
                    :loading="exporting">导出全部配置</el-button>
       </div>
     </div>
+
+    <!-- 导入意图 JSON -->
+    <el-dialog title="导入意图 JSON" :visible.sync="importVisible" width="760px" append-to-body>
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom:10px">
+        <template slot="title">
+          导入会<b>整体替换</b>当前推导出的设备意图。内容已预填为当前结果，可直接改完再导回；
+          返回上一步重新推导会覆盖导入的内容。
+        </template>
+      </el-alert>
+      <el-input type="textarea" :rows="18" v-model="importText" class="import-ta"></el-input>
+      <div slot="footer">
+        <el-button size="small" @click="importVisible = false">取消</el-button>
+        <el-button size="small" icon="el-icon-document-copy" @click="copyImportText">复制</el-button>
+        <el-button size="small" type="primary" icon="el-icon-check" @click="applyImport">导入</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -639,7 +679,7 @@ function templateTextOf(intent, template) {
 function wrapLines(intent, body, cmt, isCisco) {
   const lines = []
   lines.push(`${cmt} ${'='.repeat(60)}`)
-  lines.push(`${cmt} ${intent.hostname}  (${intent.vendor} / ${intent.model || '-'})`)
+  lines.push(`${cmt} ${intent._hostname}  (${intent.vendor} / ${intent.model || '-'})`)
   lines.push(`${cmt} 模式：${intent.mode === 'modify' ? '增量修改' : '全新完整配置'}`)
   lines.push(`${cmt} ${'='.repeat(60)}`)
   lines.push('')
@@ -763,14 +803,14 @@ function buildIntents(input) {
 
     devRows.forEach((d, di) => {
       const intent = {
-        hostname: d._hostname || '',
         _hostname: d._hostname || '',
         _sn: d._sn || '',
+        _unit_name: g._unit_name || unitName,
+        _member_id: d._member_id !== undefined ? d._member_id : (di + 1),
         vendor: vendor,
         mode: 'create',
         config_tpl: tpl ? cfgOf(tpl, vendor) : '',
-        batch: batchCtx,
-        member_id: d.member_id !== undefined ? d.member_id : (di + 1)
+        batch: batchCtx
       }
 
       // 设备级参数：从设备对象 d 本身取值，每台各自独立
@@ -798,7 +838,7 @@ function makeUnit(params, devCount) {
   // 按最小扩张单元固定生成设备列表：每台设备的 device 级参数各自初始化为默认值
   unit.devices = []
   for (let i = 1; i <= cnt; i++) {
-    const row = { member_id: i, _hostname: '', _sn: '' }
+    const row = { _member_id: i, _hostname: '', _sn: '' }
     deviceParams.forEach(p => {
       if (p.type === 'port-list' || p.type === 'string-list') {
         setNested(row, p.path, ['', ''])
@@ -859,6 +899,8 @@ export default {
       intents: [],
       deriveLogs: [],
       currentIntent: null,
+      importVisible: false,
+      importText: '',
       currentRender: null,
       renderedConfig: '',
       renderSections: [],
@@ -898,11 +940,6 @@ export default {
         : []
     },
 
-    // 有设备级参数时，才在单元内渲染设备折叠卡片
-    hasDeviceLevel() {
-      return this.deviceParams.length > 0
-    },
-
     unitLabel() {
       return '单元'
     },
@@ -940,7 +977,7 @@ export default {
       const out = []
       const byUnit = {}
       this.intents.forEach(d => {
-        const u = d.unit_name || '未分组'
+        const u = d._unit_name || '未分组'
         byUnit[u] = byUnit[u] || []
         byUnit[u].push(d)
       })
@@ -989,16 +1026,22 @@ export default {
     },
 
     // ===== 最小单元扩张 =====
-    nextMduNum() {
-      const nums = this.inputData.groups
-        .map(g => parseInt(String(g.unit_name || '').replace(/\D/g, ''), 10))
-        .filter(n => !isNaN(n))
-      return nums.length ? Math.max.apply(null, nums) + 1 : 5
+    // 新单元的默认名称：取已有单元名末尾数字的最大值 +1
+    nextUnitName(groups) {
+      const list = groups || this.inputData.groups || []
+      let max = 0
+      list.forEach(g => {
+        const m = String(g._unit_name || '').match(/(\d+)\s*$/)
+        if (m) max = Math.max(max, parseInt(m[1], 10))
+      })
+      return `单元 ${max + 1}`
     },
 
     addBlankGroup() {
       if (!this.currentConfig) return
-      this.inputData.groups.push(makeUnit(this.currentConfig.params, this.deviceCount))
+      const unit = makeUnit(this.currentConfig.params, this.deviceCount)
+      unit._unit_name = this.nextUnitName()
+      this.inputData.groups.push(unit)
       this.expandedGroups = [String(this.inputData.groups.length - 1)]
       this.$message.info('已添加单元，请逐项填写')
     },
@@ -1051,7 +1094,9 @@ export default {
           setNested(data, p.path, p.default !== undefined ? p.default : '')
         }
       })
-      data.groups = [makeUnit(params, this.deviceCount)]
+      const unit = makeUnit(params, this.deviceCount)
+      unit._unit_name = this.nextUnitName([])
+      data.groups = [unit]
       this.inputData = data
       this.expandedGroups = ['0']
     },
@@ -1228,6 +1273,95 @@ export default {
 
     copyJson() {
       this.copyText(this.currentIntentJson, '意图 JSON 已复制')
+    },
+
+    // 全部意图的导出文本：去掉仅供渲染器内部使用的字段
+    intentsExportText() {
+      const list = this.intents.map(it => {
+        const copy = JSON.parse(JSON.stringify(it))
+        delete copy.config_tpl
+        delete copy.main_hosts
+        return copy
+      })
+      return JSON.stringify(list, null, 2)
+    },
+
+    openImport() {
+      if (!this.intents.length) {
+        this.$message.warning('还没有推导结果，先点「推导意图」')
+        return
+      }
+      this.importText = this.intentsExportText()
+      this.importVisible = true
+    },
+
+    copyImportText() {
+      this.copyText(this.importText, '已复制到剪贴板')
+    },
+
+    // 导入的意图里没有 config_tpl，按 vendor 从当前模板补回来
+    applyImport() {
+      let arr
+      try {
+        arr = JSON.parse(this.importText)
+      } catch (e) {
+        this.$message.error(`JSON 解析失败：${e.message}`)
+        return
+      }
+      if (!Array.isArray(arr) || !arr.length) {
+        this.$message.error('需要一个非空数组，每项是一台设备的意图')
+        return
+      }
+
+      const configs = (this.currentDetail && this.currentDetail.configs) || {}
+      const errs = []
+      const next = []
+      arr.forEach((it, i) => {
+        if (!it || typeof it !== 'object' || Array.isArray(it)) {
+          errs.push(`第 ${i + 1} 项不是对象`)
+          return
+        }
+        const hostname = String(it._hostname || it.hostname || '').trim()
+        if (!hostname) {
+          errs.push(`第 ${i + 1} 项缺少 _hostname`)
+          return
+        }
+        const vendor = it.vendor || this.selectedVendor
+        if (!configs[vendor]) {
+          errs.push(`${hostname}：厂商 ${vendor} 不在当前模板里`)
+          return
+        }
+        const row = Object.assign({}, it)
+        delete row.hostname
+        row._hostname = hostname
+        row._sn = it._sn !== undefined ? it._sn : (it.sn || '')
+        delete row.sn
+        row.vendor = vendor
+        row.mode = it.mode === 'modify' ? 'modify' : 'create'
+        // 四个固定字段必须存在；兼容旧字段名 member_id / unit_name
+        row._member_id = it._member_id !== undefined ? it._member_id
+          : (it.member_id !== undefined ? it.member_id : (i + 1))
+        row._unit_name = it._unit_name || it.unit_name || '未分组'
+        delete row.member_id
+        delete row.unit_name
+        row.config_tpl = cfgOf({ configs: configs }, vendor)
+        next.push(row)
+      })
+
+      if (errs.length) {
+        this.$notify.error({
+          title: `导入失败，${errs.length} 处问题`,
+          message: errs.slice(0, 5).join('\n') + (errs.length > 5 ? `\n……共 ${errs.length} 处` : ''),
+          duration: 8000
+        })
+        return
+      }
+
+      this.intents = next
+      this.currentIntent = next[0]
+      this.currentRender = null
+      this.importVisible = false
+      this.$message.success(`已导入 ${next.length} 台设备的意图`)
     },
 
     copyConfig() {

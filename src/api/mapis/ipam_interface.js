@@ -52,5 +52,16 @@ export default {
 
   deleteIpamAddress(data, params) {
     return axios.post("/ipam/del_ipam_address", data, params)
+  },
+
+  // 网段登记请求
+  getNetRequestList(data, params) {
+    return axios.post("/ipam/request/list", data, params)
+  },
+  updateNetRequest(data, params) {
+    return axios.post("/ipam/request/update", data, params)
+  },
+  approveNetRequests(data, params) {
+    return axios.post("/ipam/request/approve", data, params)
   }
 }

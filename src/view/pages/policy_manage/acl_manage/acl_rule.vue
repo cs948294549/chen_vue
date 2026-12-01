@@ -201,6 +201,14 @@
               <el-radio-button label="drifted">配置漂移 ({{ manageDeviceCounts.drifted }})</el-radio-button>
             </el-radio-group>
             <el-button
+              size="mini"
+              plain
+              icon="el-icon-download"
+              style="margin-right: 10px;"
+              @click="handleExportDevices">
+              下载 Excel
+            </el-button>
+            <el-button
               v-if="manageDialog.selectedDevices.length > 0"
               type="warning"
               size="small"
@@ -268,6 +276,7 @@
 import aclApi from '@/api/mapis/acl_interface'
 import EntryEditorDialog from '@/view/pages/policy_manage/components/EntryEditorDialog.vue'
 import { addrSpecText, portSpecText, blankEntry, formatTimestamp } from '@/view/pages/policy_manage/utils/spec_format'
+import { exportDeviceListExcel } from '@/view/pages/policy_manage/utils/export_devices'
 import { vendorTagType } from '@/utils/vendor.js'
 
 export default {
@@ -459,6 +468,17 @@ export default {
     },
     handleDeviceSelectionChange(selection) {
       this.manageDialog.selectedDevices = selection
+    },
+    // 导出当前筛选下的设备配置列表
+    handleExportDevices() {
+      const devices = this.filteredManageDevices
+      if (!devices.length) {
+        this.$message.warning('当前列表没有可导出的设备')
+        return
+      }
+      const standard = this.manageDialog.standard || {}
+      exportDeviceListExcel(devices, standard.name)
+      this.$message.success(`已导出 ${devices.length} 台设备`)
     },
     // 只有配置漂移的设备才能勾选建处理记录
     checkDeviceSelectable(row) {

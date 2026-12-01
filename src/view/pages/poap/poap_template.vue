@@ -113,14 +113,22 @@
                 改完配置后点「重新扫描参数」同步该厂商的参数清单。
               </template>
             </el-alert>
-            <el-tabs v-model="cfgTab" type="card" editable @edit="handleCfgTabEdit">
+            <div class="cfg-toolbar">
+              <span class="cfg-toolbar-tip">厂商配置</span>
+              <el-button size="mini" type="primary" icon="el-icon-plus" @click="addVendor">新增厂商</el-button>
+            </div>
+            <el-tabs v-model="cfgTab" type="card">
               <el-tab-pane v-for="v in cfgVendors" :key="v" :label="v" :name="v">
                 <div class="vendor-head">
                   <span class="vendor-ver">
                     <el-tag size="mini" type="info">v{{ cfgVersion(v) }}</el-tag>
                   </span>
-                  <el-button size="mini" icon="el-icon-time" :disabled="isNew"
-                             @click="openHistory(v)">历史版本</el-button>
+                  <span>
+                    <el-button size="mini" icon="el-icon-time" :disabled="isNew"
+                               @click="openHistory(v)">历史版本</el-button>
+                    <el-button size="mini" type="danger" plain icon="el-icon-delete"
+                               @click="removeVendor(v)">删除该厂商</el-button>
+                  </span>
                 </div>
                 <el-tabs v-model="cfgPaneTab" type="border-card">
                   <el-tab-pane label="配置" name="cfg">
@@ -206,14 +214,16 @@
                           <el-input v-model="s.row.label" size="mini"></el-input>
                         </template>
                       </el-table-column>
-                      <el-table-column label="控件" width="115">
+                      <el-table-column label="控件" width="150">
                         <template slot-scope="s">
-                          <el-select v-model="s.row.type" size="mini" style="width:100%">
-                            <el-option v-for="t in PARAM_TYPES" :key="t.value"
-                                       :label="t.label" :value="t.value"></el-option>
-                          </el-select>
-                          <div v-if="s.row.type === 'table'" class="col-count">
-                            {{ (s.row.columns || []).length }} 列
+                          <div class="col-type-cell">
+                            <el-select v-model="s.row.type" size="mini" style="width:100%">
+                              <el-option v-for="t in PARAM_TYPES" :key="t.value"
+                                         :label="t.label" :value="t.value"></el-option>
+                            </el-select>
+                            <el-tag v-if="s.row.type === 'table'" size="mini" type="info" class="col-count">
+                              {{ (s.row.columns || []).length }} 列
+                            </el-tag>
                           </div>
                         </template>
                       </el-table-column>
@@ -261,7 +271,7 @@
               </el-tab-pane>
             </el-tabs>
             <div v-if="!cfgVendors.length" class="no-vendor">
-              还没有任何厂商配置，点上方标签栏的 <b>+</b> 添加
+              还没有任何厂商配置，点上方 <b>新增厂商</b> 按钮添加
             </div>
           </el-tab-pane>
         </el-tabs>
@@ -708,24 +718,30 @@ export default {
       this.$set(col, 'options', val.split(',').map(x => x.trim()).filter(Boolean))
     },
 
-    handleCfgTabEdit(targetName, action) {
-      if (action === 'add') {
-        this.$prompt('厂商代号（与 lib_ssh 一致）', '添加厂商配置', {
-          inputPlaceholder: 'cisco_nx / h3c / huawei',
-          inputValidator: v => {
-            if (!v) return '不能为空'
-            if (this.editing.configs[v] !== undefined) return '该厂商已存在'
-            return true
-          }
-        }).then(({ value }) => {
-          this.$set(this.editing.configs, value, { config_a: '', params: [] })
-          this.cfgTab = value
-        }).catch(() => {})
-      } else if (action === 'remove') {
-        this.$delete(this.editing.configs, targetName)
+    addVendor() {
+      this.$prompt('厂商代号（与 lib_ssh 一致）', '新增厂商配置', {
+        inputPlaceholder: 'cisco_nx / h3c / huawei',
+        inputValidator: v => {
+          if (!v) return '不能为空'
+          if (this.editing.configs[v] !== undefined) return '该厂商已存在'
+          return true
+        }
+      }).then(({ value }) => {
+        this.$set(this.editing.configs, value, { config_a: '', params: [] })
+        this.cfgTab = value
+      }).catch(() => {})
+    },
+
+    removeVendor(v) {
+      this.$confirm(`删除厂商 ${v} 的整份配置？`, '删除厂商配置', {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消'
+      }).then(() => {
+        this.$delete(this.editing.configs, v)
         const ks = Object.keys(this.editing.configs)
         this.cfgTab = ks.length ? ks[0] : ''
-      }
+      }).catch(() => {})
     },
 
     newTpl() {
@@ -914,6 +930,12 @@ export default {
   border: 1px dashed #dcdfe6; border-radius: 4px;
 }
 
+.cfg-toolbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 0 10px;
+}
+.cfg-toolbar-tip { font-size: 13px; color: #606266; font-weight: 600; }
+
 .muted { color: #c0c4cc; }
 
 .pkey { font-family: Menlo, Consolas, monospace; font-size: 12px; color: #409eff; }
@@ -927,7 +949,8 @@ export default {
   font-size: 12px; color: #606266; margin-bottom: 6px;
 }
 .col-editor-mode { font-size: 12px; }
-.col-count { font-size: 11px; color: #909399; margin-top: 2px; }
+.col-type-cell { display: flex; align-items: center; gap: 6px; }
+.col-count { flex: none; }
 
 .snap-detail { margin-top: 10px; }
 .snap-label { font-size: 12px; color: #606266; margin: 10px 0 4px; }
