@@ -722,7 +722,7 @@
             <div><strong>父网段：</strong>{{ click_node_info.ip }}/{{ click_node_info.mask }}</div>
             <div><strong>IP范围：</strong>{{ intToIp(click_node_info.start_ip) }} - {{ intToIp(click_node_info.end_ip) }}</div>
             <div><strong>总IP数：</strong>{{ click_node_info.end_ip - click_node_info.start_ip + 1 }} 个</div>
-            <div v-if="click_node_info.children && click_node_info.children.length"><strong>已有子网段：</strong>{{ click_node_info.children.length }} 个</div>
+            <div v-if="allocated_children_count"><strong>已有子网段：</strong>{{ allocated_children_count }} 个</div>
           </div>
         </el-alert>
 
@@ -956,6 +956,14 @@ export default {
 
   mounted() {
     this.getTreeNode()
+  },
+
+  computed: {
+    // 真实子网段数量，不包含 is_gap 空闲占位节点
+    allocated_children_count() {
+      const children = this.click_node_info.children || []
+      return children.filter(c => !c.is_gap).length
+    }
   },
 
   methods: {
@@ -1660,10 +1668,11 @@ export default {
         startIP = specifiedStartIp
       }
 
-      // 获取已占用的IP段
+      // 获取已占用的IP段（跳过 is_gap 占位节点，它们代表的是空闲空间）
       const occupiedRanges = []
       if (this.click_node_info.children && this.click_node_info.children.length > 0) {
         this.click_node_info.children.forEach(child => {
+          if (child.is_gap) return
           occupiedRanges.push({
             start: parseInt(child.start_ip),
             end: parseInt(child.end_ip)

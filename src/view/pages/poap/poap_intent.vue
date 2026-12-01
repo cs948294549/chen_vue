@@ -178,11 +178,19 @@
               <el-button size="mini" type="primary" icon="el-icon-plus" @click="addBinding">新增绑定</el-button>
             </div>
             <el-table :data="editing.bindings" border size="mini">
-              <el-table-column label="模板" min-width="260">
+              <el-table-column label="模板" min-width="200">
                 <template slot-scope="s">
                   <el-select v-model="s.row.tid" size="mini" style="width:100%" placeholder="选择模板" filterable>
                     <el-option v-for="t in templates" :key="t.tid" :label="t.name" :value="t.tid"></el-option>
                   </el-select>
+                </template>
+              </el-table-column>
+              <el-table-column label="模板ID" min-width="190">
+                <template slot-scope="s">
+                  <span v-if="s.row.tid" class="mono tid-cell">{{ s.row.tid }}</span>
+                  <span v-else class="muted">—</span>
+                  <el-button v-if="s.row.tid" type="text" size="mini" icon="el-icon-document-copy"
+                             @click="copyText(s.row.tid, 'tid 已复制')"></el-button>
                 </template>
               </el-table-column>
               <el-table-column label="厂商" width="150">
@@ -258,6 +266,8 @@
             <div class="script-head">
               <el-tag size="mini" type="info">v{{ editing.code_version || 1 }}</el-tag>
               <span>
+                <el-button size="mini" icon="el-icon-magic-stick"
+                           @click="insertScriptSkeleton">插入模板</el-button>
                 <el-button size="mini" type="primary" plain icon="el-icon-video-play"
                            @click="openTest">测试</el-button>
                 <el-button size="mini" icon="el-icon-time" :disabled="isNew"
@@ -389,13 +399,13 @@
 
     <!-- ========== 试运行 ========== -->
     <el-dialog :title="`试运行：${runIntentDef ? runIntentDef.name : ''}`" :visible.sync="runVisible"
-               width="1120px" append-to-body :close-on-click-modal="false">
-      <el-row :gutter="12">
-        <el-col :span="10">
-          <div class="panel">
+               width="80%" top="5vh" append-to-body :close-on-click-modal="false" class="run-dialog">
+      <el-row :gutter="16">
+        <el-col :span="11">
+          <div class="panel run-panel">
             <div class="panel-head">入参</div>
             <div class="run-form">
-              <el-form label-width="110px" size="mini">
+              <el-form label-width="140px" size="small" label-position="left">
                 <el-form-item v-for="p in runParams" :key="p.key" :label="p.label" :required="p.required">
                   <template slot="label">
                     <span>{{ p.label }}</span>
@@ -442,44 +452,40 @@
             </div>
           </div>
         </el-col>
-        <el-col :span="14">
-          <div class="panel">
-            <div class="panel-head">
-              结果
-              <el-button type="text" size="mini" style="float:right;padding:0"
-                         :loading="running" @click="doRun">运行转换</el-button>
+        <el-col :span="13">
+          <div class="panel run-panel">
+            <div class="panel-head">结果</div>
+            <div class="run-log">
+              <div v-for="(l, i) in runLogs" :key="i" class="log-line">{{ l }}</div>
+              <div v-if="!runLogs.length" class="muted">点「运行转换」查看结果</div>
             </div>
+            <el-table :data="runDevices" border size="mini" highlight-current-row
+                      @current-change="selectRunDevice">
+              <el-table-column prop="_ip" label="设备IP" min-width="130" show-overflow-tooltip></el-table-column>
+              <el-table-column label="模板" width="170" show-overflow-tooltip>
+                <template slot-scope="sg">{{ tplName(sg.row.tid) }}</template>
+              </el-table-column>
+              <el-table-column prop="vendor" label="厂商" width="100"></el-table-column>
+              <el-table-column label="顺序" width="60" align="center">
+                <template slot-scope="sg">{{ sg.row.order }}</template>
+              </el-table-column>
+              <el-table-column label="模式" width="70" align="center">
+                <template slot-scope="sg">
+                  <el-tag size="mini" :type="sg.row.mode === 'create' ? 'success' : 'warning'">
+                    {{ sg.row.mode === 'create' ? '新建' : '增量' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="对齐" width="70" align="center">
+                <template slot-scope="sg">
+                  <el-tag size="mini" :type="alignOf(sg.row._ip).ok ? 'success' : 'danger'">
+                    {{ alignOf(sg.row._ip).ok ? '通过' : '缺参' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
             <el-tabs v-model="runTab" class="run-tabs">
               <el-tab-pane label="设备意图" name="intent">
-                <div class="run-log">
-                  <div v-for="(l, i) in runLogs" :key="i" class="log-line">{{ l }}</div>
-                  <div v-if="!runLogs.length" class="muted">点「运行转换」查看结果</div>
-                </div>
-                <el-table :data="runDevices" border size="mini" highlight-current-row
-                          @current-change="selectRunDevice">
-                  <el-table-column prop="_ip" label="设备IP" min-width="130" show-overflow-tooltip></el-table-column>
-                  <el-table-column label="模板" width="170" show-overflow-tooltip>
-                    <template slot-scope="sg">{{ tplName(sg.row.tid) }}</template>
-                  </el-table-column>
-                  <el-table-column prop="vendor" label="厂商" width="100"></el-table-column>
-                  <el-table-column label="顺序" width="60" align="center">
-                    <template slot-scope="sg">{{ sg.row.order }}</template>
-                  </el-table-column>
-                  <el-table-column label="模式" width="70" align="center">
-                    <template slot-scope="sg">
-                      <el-tag size="mini" :type="sg.row.mode === 'create' ? 'success' : 'warning'">
-                        {{ sg.row.mode === 'create' ? '新建' : '增量' }}
-                      </el-tag>
-                    </template>
-                  </el-table-column>
-                  <el-table-column label="对齐" width="70" align="center">
-                    <template slot-scope="sg">
-                      <el-tag size="mini" :type="alignOf(sg.row._ip).ok ? 'success' : 'danger'">
-                        {{ alignOf(sg.row._ip).ok ? '通过' : '缺参' }}
-                      </el-tag>
-                    </template>
-                  </el-table-column>
-                </el-table>
                 <pre class="json-view">{{ runJson }}</pre>
               </el-tab-pane>
               <el-tab-pane label="渲染预览" name="render">
@@ -492,6 +498,7 @@
       </el-row>
       <div slot="footer">
         <el-button size="small" @click="runVisible = false">关闭</el-button>
+        <el-button size="small" :disabled="!runDevices.length" @click="submitToOrder">提交工单</el-button>
         <el-button size="small" type="primary" :loading="running" @click="doRun">运行转换</el-button>
       </div>
     </el-dialog>
@@ -502,6 +509,7 @@
 import { vendorTagType } from '@/utils/vendor.js'
 import poapApi from '@/api/mapis/poap_interface.js'
 import intentApi from '@/api/mapis/poap_intent_interface.js'
+import archTemplateApi from '@/api/mapis/arch_template_interface.js'
 import { PARAM_TYPES, COLUMN_TYPES } from './utils/params'
 
 const LIST_TYPES = ['string-list', 'port-list']
@@ -513,6 +521,69 @@ function genIid() {
   return 'intent_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)
 }
 
+// 转换脚本骨架：输入输出结构固定（params(inputs) -> {ip|tid|vendor: 参数}），
+// 新写一个意图只需要改 TEMPLATES 和 build_device，其余部分照抄。
+// 不同角色的设备（如 rsw / csw）走不同模板、参数形状也完全不同，
+// 所以按「角色 -> 模板」分支处理，而不是把同一份参数塞给所有绑定。
+const SCRIPT_SKELETON = `# 改这里 1：这个意图涉及哪些角色，每个角色对应哪个模板。
+# dev_list 的每一行需要带一个能区分角色的字段（比如 role，取值 "rsw"/"csw"），
+# 具体字段名由你自己在「入参」页的表格列里定义。
+TEMPLATES = {
+    "rsw": {"tid": "tpl_xxxxxxxxxxxxx_xxxxxx", "vendor": "cisco_nx"},
+    "csw": {"tid": "tpl_yyyyyyyyyyyyy_yyyyyy", "vendor": "cisco_nx"},
+}
+
+# 批量级默认值，所有角色共用
+DEFAULTS = {
+}
+
+
+# 改这里 2：一行设备要产出哪个/哪些模板的参数，每个模板的参数形状不同就分支写。
+# row 是设备列表里的一行，inputs 是整张平铺入参表（含批量字段）。
+# 返回一个列表：[(设备IP, 角色, 该模板的参数字典), ...]——
+# 一行只用一个模板就返回一个元素；一台设备要同时下发多个模板（比如基础配置
+# + 互联配置）就在这一行里返回多个元素。
+def build_device(row, inputs):
+    role = (row.get("role") or "").strip()
+    ip = (row.get("mgmt_net") or "").split("/")[0]
+
+    if role == "rsw":
+        p = dict(DEFAULTS)
+        p.update({
+        })
+        return [(ip, "rsw", p)]
+
+    if role == "csw":
+        p = dict(DEFAULTS)
+        p.update({
+        })
+        return [(ip, "csw", p)]
+
+    raise IntentBusinessError("未知角色 role：{}".format(role))
+
+
+# ==================================================================
+# 下面是固定部分，照抄即可，不用每次都改
+# ==================================================================
+
+def params(inputs):
+    devices = inputs.get("dev_list") or []
+    if not devices:
+        raise IntentBusinessError("设备列表不能为空")
+
+    out = {}
+    for row in devices:
+        for ip, role, p in build_device(row, inputs):
+            if not ip:
+                raise IntentBusinessError("设备行缺少管理地址：{}".format(row))
+            tpl = TEMPLATES.get(role)
+            if not tpl:
+                raise IntentBusinessError("角色 {} 没有对应的模板".format(role))
+            key = "{}|{}|{}".format(ip, tpl["tid"], tpl["vendor"])
+            out[key] = p
+    return out
+`
+
 function blankIntent() {
   return {
     iid: genIid(),
@@ -521,7 +592,7 @@ function blankIntent() {
     description: '',
     tags: [],
     is_active: 1,
-    code: '',
+    code: SCRIPT_SKELETON,
     code_version: 1,
     input_schema: [],
     bindings: [],
@@ -544,6 +615,8 @@ export default {
     return {
       intents: [],
       templates: [],
+      // 模板列表接口不带配置全文（只有 vendors），渲染预览要按需取详情，取过的缓存住
+      templateDetailCache: {},
       loading: false,
       saving: false,
       drawerVisible: false,
@@ -753,6 +826,17 @@ export default {
 
     addInputParam() {
       this.editing.input_schema.push(blankInputParam())
+    },
+
+    insertScriptSkeleton() {
+      const doInsert = () => { this.editing.code = SCRIPT_SKELETON }
+      if ((this.editing.code || '').trim()) {
+        this.$confirm('会覆盖当前编辑框里的脚本内容，确定插入模板吗？', '插入脚本模板', {
+          confirmButtonText: '插入', cancelButtonText: '取消', type: 'warning'
+        }).then(doInsert).catch(() => {})
+      } else {
+        doInsert()
+      }
     },
 
     addColumn(p) {
@@ -975,6 +1059,11 @@ export default {
         .finally(() => { this.running = false })
     },
 
+    // 占位：后续对接工单系统，把 runDevices 提交成一批变更工单
+    submitToOrder() {
+      this.$message.info('提交工单功能暂未对接，先占位')
+    },
+
     alignOf(ip) {
       const a = (this.runAlign || []).find(x => x.ip === ip)
       return a || { ok: false, missing: [], extra: [], message: '' }
@@ -986,21 +1075,35 @@ export default {
       this.renderOf(row)
     },
 
-    // 用真实后端渲染：取该角色绑定模板的配置文本 + 该设备的参数
+    // 模板列表接口只带 vendors，不带配置全文，渲染预览要单独取详情（取过的缓存住）
+    fetchTemplateDetail(tid) {
+      if (this.templateDetailCache[tid]) return Promise.resolve(this.templateDetailCache[tid])
+      return archTemplateApi.getTemplateDetail({ tid }).then(res => {
+        const body = (res && res.data) || {}
+        if (body.code !== 0) throw new Error(body.message || '模板详情查询失败')
+        const detail = body.data || {}
+        this.$set(this.templateDetailCache, tid, detail)
+        return detail
+      })
+    },
+
+    // 用真实后端渲染：取该设备绑定模板的配置文本 + 该设备的参数
     renderOf(device) {
       this.renderText = ''
       this.renderMsg = ''
       if (!device) return
-      const b = (this.runIntentDef.bindings || []).find(x => x.tid === device.tid && x.vendor === device.vendor)
-      const tpl = this.templates.find(t => t.tid === (b && b.tid))
-      const cfg = tpl && tpl.configs ? (tpl.configs[device.vendor] || tpl.configs[Object.keys(tpl.configs)[0]]) : null
-      if (!cfg || !cfg.config_a) {
-        this.renderMsg = `未找到 ${this.tplName(device.tid)} / ${device.vendor} 的模板配置`
-        return
-      }
       this.renderMsg = '渲染中…'
-      poapApi.renderTemplate({ source: cfg.config_a, context: device.params || {}, strict: false })
+      this.fetchTemplateDetail(device.tid)
+        .then(tpl => {
+          const cfg = (tpl.configs || {})[device.vendor]
+          if (!cfg || !cfg.config_a) {
+            this.renderMsg = `未找到 ${this.tplName(device.tid)} / ${device.vendor} 的模板配置`
+            return null
+          }
+          return poapApi.renderTemplate({ source: cfg.config_a, context: device.params || {}, strict: false })
+        })
         .then(res => {
+          if (!res) return
           const r = (res && res.data && res.data.data) || {}
           if (!r.ok) {
             this.renderMsg = (r.errors || []).map(e => (e.lineno ? `第 ${e.lineno} 行：` : '') + e.message).join('；')
@@ -1041,6 +1144,7 @@ export default {
 .head-extra { font-weight: normal; color: #909399; font-size: 12px; margin-left: 8px; }
 .snap-label { font-size: 12px; color: #606266; margin: 10px 0 4px; }
 .mono { font-family: Menlo, Consolas, monospace; font-size: 12px; }
+.tid-cell { word-break: break-all; margin-right: 4px; }
 .elapsed { font-size: 11px; color: #909399; margin-left: 8px; }
 .test-error {
   margin: 0 12px 8px; padding: 8px 10px; border-radius: 3px;
@@ -1068,12 +1172,16 @@ export default {
 .ta-hint { font-size: 11px; color: #909399; margin-top: 8px; line-height: 1.7; }
 
 .panel { border: 1px solid #ebeef5; border-radius: 4px; overflow: hidden; }
+.run-panel { min-height: 76vh; display: flex; flex-direction: column; }
+.run-panel .run-form,
+.run-panel .run-tabs { flex: 1; }
 .panel-head {
   background: #fafafa; padding: 8px 12px; font-size: 13px; font-weight: 600;
   color: #303133; border-bottom: 1px solid #ebeef5; overflow: hidden;
 }
 
-.run-form { padding: 10px 12px; max-height: 580px; overflow-y: auto; }
+.run-form { padding: 12px 16px; max-height: 72vh; overflow-y: auto; }
+.run-dialog >>> .el-dialog__body { padding-top: 10px; }
 .run-sub { font-size: 13px; font-weight: 600; color: #303133; margin: 12px 0 8px; }
 .group-title-new { display: flex; align-items: center; width: 100%; }
 .group-title-new .el-tag { margin-right: 6px; }
@@ -1081,7 +1189,7 @@ export default {
 .param-help-icon { margin-left: 4px; color: #909399; cursor: help; font-size: 13px; vertical-align: middle; }
 
 .run-tabs { padding: 0 12px 12px; }
-.run-log { max-height: 110px; overflow-y: auto; background: #f8f8f8; border-radius: 3px;
+.run-log { max-height: 140px; overflow-y: auto; background: #f8f8f8; border-radius: 3px;
   padding: 6px 10px; margin-bottom: 8px; }
 .log-line { font-size: 12px; color: #606266; line-height: 1.8;
   font-family: Menlo, Consolas, monospace; }
@@ -1093,7 +1201,7 @@ export default {
   background: #2b2b2b; color: #a9b7c6;
   overflow: auto; white-space: pre;
 }
-.json-view { max-height: 220px; }
-.config-view { height: 460px; }
+.json-view { max-height: 38vh; }
+.config-view { height: 58vh; }
 .render-msg { font-size: 12px; color: #e6a23c; padding: 8px 0; }
 </style>
