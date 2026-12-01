@@ -1,7 +1,7 @@
 import axios from "../axios"
 
-// 意图规划接口：意图定义（含统一入参）与按"模板 × 厂商"绑定的转换脚本
-// 转换脚本在服务端独立子进程中执行，见 function_poap/intent_runner.py
+// 意图规划接口：意图定义（含统一入参与意图级转换脚本）
+// 转换脚本一次推导全部「设备IP|模板|厂商」，在服务端独立子进程中执行，见 function_poap/intent_runner.py
 
 function unwrap(res) {
   const body = (res && res.data) || {}
@@ -28,7 +28,7 @@ export default {
     return axios.get("/intent/detail", { params: payload }).then(unwrap)
   },
 
-  // 保存：按 iid upsert，绑定内容有变化的会升版本并写快照
+  // 保存：按 iid upsert，脚本内容有变化的会升版本并写意图级快照
   saveIntent(def) {
     return axios.post("/intent/save", def).then(unwrap)
   },
@@ -62,7 +62,7 @@ export default {
     return axios.get("/intent/snapshot/detail", { params: payload }).then(unwrap)
   },
 
-  // 单独测试一段脚本：{code, inputs, tid, vendor}，不需要意图已保存
+  // 单独测试意图转换脚本：{code, inputs, bindings}，不需要意图已保存
   testScript(payload) {
     return axios.post("/intent/test", payload).then(unwrap)
   }

@@ -2,8 +2,8 @@
   <div class="poap-intent-page">
     <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px">
       <template slot="title">
-        意图在配置模板之上再封装一层：用户只填统一入参，由绑定在<b>模板 × 厂商</b>上的转换脚本
-        展开成各模板所需的参数。脚本在服务端独立子进程中执行，带超时与内存上限。
+        意图在配置模板之上再封装一层：用户只填统一入参，由<b>意图级转换脚本</b>一次推导出全部
+        「设备IP × 模板 × 厂商」的参数，一个索引产出一份配置。脚本在服务端独立子进程中执行，带超时与内存上限。
       </template>
     </el-alert>
 
@@ -32,9 +32,6 @@
       </el-table-column>
       <el-table-column label="入参" width="70" align="center">
         <template slot-scope="s">{{ s.row.input_count || 0 }}</template>
-      </el-table-column>
-      <el-table-column label="单元" width="90" align="center">
-        <template slot-scope="s">{{ s.row.unit_size || 1 }} 台</template>
       </el-table-column>
       <el-table-column label="更新" width="140" align="center">
         <template slot-scope="s">{{ fmtTime(s.row.updated_at) }}</template>
@@ -71,27 +68,12 @@
               <el-form-item label="说明">
                 <el-input v-model="editing.description" type="textarea" :rows="2"></el-input>
               </el-form-item>
-              <el-row :gutter="12">
-                <el-col :span="14">
-                  <el-form-item label="标签">
-                    <el-select v-model="editing.tags" multiple allow-create filterable default-first-option
-                               style="width:100%" placeholder="rsw / mdu">
-                      <el-option v-for="t in (editing.tags || [])" :key="t" :label="t" :value="t"></el-option>
-                    </el-select>
-                  </el-form-item>
-                </el-col>
-                <el-col :span="10">
-                  <el-form-item label="单元设备数">
-                    <el-input-number v-model="editing.unit_size" :min="1" :max="16"
-                                     controls-position="right" style="width:100%"></el-input-number>
-                  </el-form-item>
-                </el-col>
-              </el-row>
-              <el-alert type="info" :closable="false" style="margin-top:6px">
-                <template slot="title">
-                  <b>单元设备数</b>：使用意图时每个单元固定生成这么多台设备行，如 rsw 成对上线为 2。
-                </template>
-              </el-alert>
+              <el-form-item label="标签">
+                <el-select v-model="editing.tags" multiple allow-create filterable default-first-option
+                           style="width:100%" placeholder="rsw / mdu">
+                  <el-option v-for="t in (editing.tags || [])" :key="t" :label="t" :value="t"></el-option>
+                </el-select>
+              </el-form-item>
             </el-form>
           </el-tab-pane>
 
@@ -99,9 +81,8 @@
           <el-tab-pane :label="`入参 (${(editing.input_schema || []).length})`" name="input">
             <el-alert type="info" :closable="false" style="margin-bottom:10px">
               <template slot="title">
-                入参 key 与模板参数名无关，转换代码负责把入参映射到各模板的参数。
-                作用域只有两种：<b>批次级</b>整批填一次，<b>单元级</b>每个单元填一次。
-                设备的主机名、SN 由页面固定生成，不需要在这里声明。
+                入参 key 与模板参数名无关，转换代码负责把入参映射成各设备的模板参数。
+                设备数量、IP、模板归属都由转换脚本推导，不需要在这里声明。
               </template>
             </el-alert>
             <div class="param-toolbar">
@@ -153,13 +134,6 @@
                   </el-select>
                 </template>
               </el-table-column>
-              <el-table-column label="作用域" width="100">
-                <template slot-scope="s">
-                  <el-select v-model="s.row.scope" size="mini" style="width:100%">
-                    <el-option v-for="sc in INTENT_SCOPES" :key="sc.value" :label="sc.label" :value="sc.value"></el-option>
-                  </el-select>
-                </template>
-              </el-table-column>
               <el-table-column label="默认值" width="110">
                 <template slot-scope="s">
                   <el-input v-if="!['table','port-list','string-list'].includes(s.row.type)"
@@ -191,34 +165,34 @@
             </el-table>
           </el-tab-pane>
 
-          <!-- 模板绑定：一条 = 一个模板 × 一个厂商 × 一段脚本 -->
+          <!-- 模板绑定：声明这个意图产出配置时可用的 模板 × 厂商 -->
           <el-tab-pane :label="`模板绑定 (${(editing.bindings || []).length})`" name="binding">
             <el-alert type="info" :closable="false" style="margin-bottom:10px">
               <template slot="title">
-                一条绑定是<b>一个模板 × 一个厂商</b>，对应一段转换脚本，手动逐条添加，<b>不按模板的厂商列表自动生成</b>：
-                新增厂商需要完整适配，没写好脚本就不该让它产出配置。
-                使用时按设备行的<b>模板 + 厂商</b>精确匹配绑定，匹配不到直接报错。
+                绑定声明转换脚本可能产出的<b>模板 × 厂商</b>组合，并给出下发顺序和模式。
+                脚本返回的每个索引（设备IP|模板|厂商）都必须落在某条绑定里，没绑定直接报错。
+                绑定手动逐条添加，<b>不按模板的厂商列表自动生成</b>：新增厂商需要完整适配。
               </template>
             </el-alert>
             <div class="param-toolbar">
               <el-button size="mini" type="primary" icon="el-icon-plus" @click="addBinding">新增绑定</el-button>
             </div>
             <el-table :data="editing.bindings" border size="mini">
-              <el-table-column label="模板" min-width="240">
+              <el-table-column label="模板" min-width="260">
                 <template slot-scope="s">
                   <el-select v-model="s.row.tid" size="mini" style="width:100%" placeholder="选择模板" filterable>
                     <el-option v-for="t in templates" :key="t.tid" :label="t.name" :value="t.tid"></el-option>
                   </el-select>
                 </template>
               </el-table-column>
-              <el-table-column label="厂商" width="140">
+              <el-table-column label="厂商" width="150">
                 <template slot-scope="s">
                   <el-select v-model="s.row.vendor" size="mini" style="width:100%" placeholder="选择厂商">
                     <el-option v-for="v in vendorsOf(s.row.tid)" :key="v" :label="v" :value="v"></el-option>
                   </el-select>
                 </template>
               </el-table-column>
-              <el-table-column width="115">
+              <el-table-column width="130">
                 <template slot="header">
                   <span>模式</span>
                   <el-tooltip placement="top">
@@ -238,7 +212,7 @@
                   </el-select>
                 </template>
               </el-table-column>
-              <el-table-column width="92">
+              <el-table-column width="100">
                 <template slot="header">
                   <span>顺序</span>
                   <el-tooltip content="数字小的先下发。增量默认 10，新建默认 20" placement="top">
@@ -250,14 +224,8 @@
                                    :controls="false" style="width:100%"></el-input-number>
                 </template>
               </el-table-column>
-              <el-table-column label="版本" width="62" align="center">
-                <template slot-scope="s">v{{ s.row.version || 1 }}</template>
-              </el-table-column>
-              <el-table-column label="操作" width="160" align="center">
+              <el-table-column label="操作" width="60" align="center">
                 <template slot-scope="s">
-                  <el-button type="text" size="mini" @click="editBindingCode(s.$index)">写脚本</el-button>
-                  <el-button type="text" size="mini" :disabled="isNew || !s.row.tid || !s.row.vendor"
-                             @click="openHistory(s.row)">历史</el-button>
                   <el-button type="text" size="mini" icon="el-icon-delete" class="danger-btn"
                              @click="editing.bindings.splice(s.$index, 1)"></el-button>
                 </template>
@@ -268,46 +236,39 @@
             </div>
             <!-- 只提示，不自动补行：厂商适配必须人工完成 -->
             <div v-if="unboundVendors.length" class="unbound-tip">
-              以下厂商在模板里有配置，但本意图还没绑定脚本，运行时不会为它们生成配置：
+              以下厂商在模板里有配置，但本意图还没绑定，运行时不会为它们生成配置：
               <el-tag v-for="u in unboundVendors" :key="u.key" size="mini" type="info" class="st">{{ u.name }}</el-tag>
             </div>
           </el-tab-pane>
 
-          <!-- 转换脚本：每个绑定一段 -->
-          <el-tab-pane :label="`转换脚本 (${(editing.bindings || []).length})`" name="code">
+          <!-- 转换脚本：整意图一段，一次推导全部设备 -->
+          <el-tab-pane :label="`转换脚本 v${editing.code_version || 1}`" name="code">
             <el-alert type="warning" :closable="false" style="margin-bottom:10px">
               <template slot="title">
-                每个"模板 × 厂商"绑定各有一段脚本，入参在所有脚本间统一。
+                入参就是「入参」页里的平铺参数表。入口约定
+                <span v-pre><code>def params(inputs)</code></span> 只收一个参数，返回
+                <span v-pre><code>{"设备IP|模板tid|厂商": {模板参数...}}</code></span>：
+                设备数量、每台设备用哪个模板全部由脚本推导，一个索引产出一份配置。
                 脚本在服务端独立子进程中执行，带超时与内存上限；只能 import
                 <b>ipaddress / re / math / itertools / collections / json</b> 等纯计算模块，
                 不能读写文件、联网或起子进程。业务校验错误用
                 <span v-pre><code>raise IntentBusinessError("...")</code></span> 抛出，信息会原样展示给使用者。
               </template>
             </el-alert>
-            <el-tabs v-if="(editing.bindings || []).length" v-model="bindCodeTab" type="card">
-              <el-tab-pane v-for="(b, i) in editing.bindings" :key="i" :name="String(i)"
-                           :label="`${tplName(b.tid)} · ${b.vendor || '未选厂商'}`">
-                <div class="script-head">
-                  <el-tag size="mini" type="info">v{{ b.version || 1 }}</el-tag>
-                  <span>
-                    <el-button size="mini" type="primary" plain icon="el-icon-video-play"
-                               @click="openTest(b)">测试</el-button>
-                    <el-button size="mini" icon="el-icon-time" :disabled="isNew || !b.tid || !b.vendor"
-                               @click="openHistory(b)">历史版本</el-button>
-                  </span>
-                </div>
-                <el-input type="textarea" :rows="18" v-model="b.code" class="code-ta"
-                          placeholder="def params(inputs): ..."></el-input>
-                <div class="ta-hint">
-                  入口约定：<span v-pre><code>def params(inputs)</code></span> 只收一个参数，返回该设备的模板参数。
-                  inputs 就是整个意图的入参（批次级 + 单元级），外加当前设备的
-                  <span v-pre><code>_hostname</code>、<code>_member_id</code></span> 等标识和同单元设备列表
-                  <span v-pre><code>_devices</code></span>。返回值的 key 必须与该模板该厂商的参数清单一致。
-                </div>
-              </el-tab-pane>
-            </el-tabs>
-            <div v-else class="muted" style="padding:10px 0">
-              先在上面「模板绑定」里添加绑定，再为每个绑定写脚本
+            <div class="script-head">
+              <el-tag size="mini" type="info">v{{ editing.code_version || 1 }}</el-tag>
+              <span>
+                <el-button size="mini" type="primary" plain icon="el-icon-video-play"
+                           @click="openTest">测试</el-button>
+                <el-button size="mini" icon="el-icon-time" :disabled="isNew"
+                           @click="openHistory">历史版本</el-button>
+              </span>
+            </div>
+            <el-input type="textarea" :rows="20" v-model="editing.code" class="code-ta"
+                      placeholder="def params(inputs): ..."></el-input>
+            <div class="ta-hint">
+              返回示例：<span v-pre><code>{"10.0.0.1|rsw_tpl|h3c": {"hostname": "rsw-01", ...},
+              "10.0.0.3|csw_tpl|h3c": {"hostname": "csw-01", ...}}</code></span>
             </div>
           </el-tab-pane>
         </el-tabs>
@@ -332,9 +293,6 @@
                 highlight-current-row @row-click="openSnapshot" style="cursor:pointer">
         <el-table-column label="版本" width="70" align="center">
           <template slot-scope="s"><el-tag size="mini" type="info">v{{ s.row.version }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="模式" width="70" align="center">
-          <template slot-scope="s">{{ s.row.mode === 'create' ? '新建' : '增量' }}</template>
         </el-table-column>
         <el-table-column prop="updated_by" label="修改人" width="110"></el-table-column>
         <el-table-column label="时间" width="150">
@@ -372,10 +330,10 @@
               </el-button>
             </div>
             <el-input type="textarea" :rows="20" v-model="testInputsText"
-                      class="code-ta" placeholder='{"_hostname": "rsw-01", "_member_id": 1, ...}'></el-input>
+                      class="code-ta" placeholder='{"idc": "dc19", "hosts": [...]}'></el-input>
             <div class="ta-hint">
               当前编辑框里的脚本会被发送到后端执行，不需要先保存。
-              inputs 就是一个平铺字典，脚本里用 inputs["字段名"] 取值。
+              inputs 就是「入参」页的平铺参数表，脚本里用 inputs["字段名"] 取值。
             </div>
           </div>
         </el-col>
@@ -395,20 +353,27 @@
             <div v-if="testError" class="test-error">{{ testError }}</div>
 
             <template v-if="testResult && testResult.ok">
-              <div class="snap-label">返回的参数 params</div>
-              <pre class="json-view">{{ testParamsJson }}</pre>
-              <template v-if="testResult.align">
-                <div class="snap-label">参数对齐</div>
-                <el-alert :type="testResult.align.ok ? 'success' : 'error'" :closable="false">
-                  <template slot="title">
-                    <span v-if="testResult.align.ok">模板引用的参数都填上了</span>
-                    <span v-else>{{ testResult.align.message }}</span>
+              <div class="snap-label">返回的索引与对齐</div>
+              <el-table :data="testResult.entries || []" border size="mini">
+                <el-table-column label="索引" min-width="220" show-overflow-tooltip>
+                  <template slot-scope="s"><span class="mono">{{ s.row.key }}</span></template>
+                </el-table-column>
+                <el-table-column label="对齐" width="70" align="center">
+                  <template slot-scope="s">
+                    <el-tag size="mini" :type="s.row.ok ? 'success' : 'danger'">
+                      {{ s.row.ok ? '通过' : '有问题' }}
+                    </el-tag>
                   </template>
-                </el-alert>
-                <div v-if="(testResult.align.extra || []).length" class="ta-hint">
-                  脚本多给了模板没用到的参数：{{ testResult.align.extra.join('、') }}
-                </div>
-              </template>
+                </el-table-column>
+                <el-table-column label="说明" min-width="180" show-overflow-tooltip>
+                  <template slot-scope="s">{{ s.row.message || '—' }}</template>
+                </el-table-column>
+              </el-table>
+              <div v-if="(testResult.entries || []).length === 0" class="muted" style="padding:6px 0">
+                脚本返回了空字典
+              </div>
+              <div class="snap-label">返回的原始字典</div>
+              <pre class="json-view">{{ testParamsJson }}</pre>
             </template>
             <div v-else-if="!testError" class="muted" style="padding:10px 0">
               填好 inputs 后点「执行」
@@ -430,125 +395,50 @@
           <div class="panel">
             <div class="panel-head">入参</div>
             <div class="run-form">
-              <div v-if="batchInputs.length" class="run-sub">批次级</div>
               <el-form label-width="110px" size="mini">
-                <el-form-item v-for="p in batchInputs" :key="p.key" :label="p.label" :required="p.required">
+                <el-form-item v-for="p in runParams" :key="p.key" :label="p.label" :required="p.required">
                   <template slot="label">
                     <span>{{ p.label }}</span>
                     <el-tooltip v-if="p.help" :content="p.help" placement="top">
                       <i class="el-icon-question param-help-icon"></i>
                     </el-tooltip>
                   </template>
-                  <el-select v-if="p.type === 'select'" v-model="runInputs[p.key]" style="width:100%">
-                    <el-option v-for="o in p.options || []" :key="o" :label="o" :value="o"></el-option>
-                  </el-select>
+                  <el-input v-if="p.type === 'string' || p.type === 'json-text'" v-model="runInputs[p.key]"
+                            :placeholder="p.placeholder" style="width:100%"></el-input>
                   <el-input-number v-else-if="p.type === 'int'" v-model="runInputs[p.key]"
                                    :controls="false" style="width:100%"></el-input-number>
+                  <el-select v-else-if="p.type === 'select'" v-model="runInputs[p.key]" style="width:100%">
+                    <el-option v-for="o in p.options || []" :key="o" :label="o" :value="o"></el-option>
+                  </el-select>
+                  <el-input v-else-if="p.type === 'string-list' || p.type === 'port-list'"
+                            :value="listToText(runInputs[p.key])" placeholder="逗号分隔"
+                            style="width:100%" @input="v => runInputs[p.key] = textToList(v)"></el-input>
+                  <div v-else-if="p.type === 'table'">
+                    <div class="tbl-toolbar">
+                      <el-button size="mini" icon="el-icon-plus" @click="addTableRow(runInputs, p)">添加行</el-button>
+                    </div>
+                    <el-table :data="runInputs[p.key] || []" border size="mini">
+                      <el-table-column v-for="col in p.columns || []" :key="col.key" :label="col.label" min-width="110">
+                        <template slot-scope="sc">
+                          <el-input-number v-if="col.type === 'int'" v-model="sc.row[col.key]"
+                                           size="mini" :controls="false" style="width:100%"></el-input-number>
+                          <el-input v-else v-model="sc.row[col.key]" size="mini"></el-input>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="操作" width="55" align="center">
+                        <template slot-scope="sc">
+                          <el-button type="text" size="mini" icon="el-icon-delete" class="danger-btn"
+                                     @click="(runInputs[p.key] || []).splice(sc.$index, 1)"></el-button>
+                        </template>
+                      </el-table-column>
+                    </el-table>
+                  </div>
                   <el-input v-else v-model="runInputs[p.key]" :placeholder="p.placeholder" style="width:100%"></el-input>
                 </el-form-item>
               </el-form>
-
-              <div class="run-sub">
-                单元（{{ (runInputs.units || []).length }}）
-                <el-button type="text" size="mini" icon="el-icon-plus" style="float:right;padding:0"
-                           @click="addRunUnit">添加单元</el-button>
+              <div class="ta-hint">
+                设备数量、每台设备用哪个模板由转换脚本推导，这里只填参数。
               </div>
-              <el-collapse v-model="runExpanded">
-                <el-collapse-item v-for="(u, gi) in runInputs.units" :key="gi" :name="String(gi)">
-                  <template slot="title">
-                    <span class="group-title-new">
-                      <el-tag size="mini" type="primary">{{ u._unit_name || `单元 ${gi + 1}` }}</el-tag>
-                      <el-tag size="mini" type="info">{{ (u.devices || []).length }} 台</el-tag>
-                    </span>
-                  </template>
-                  <el-form label-width="110px" size="mini">
-                    <el-form-item label="单元名称">
-                      <el-input v-model="u._unit_name" size="mini" style="width:220px"></el-input>
-                    </el-form-item>
-                    <el-form-item v-for="p in unitInputs" :key="p.key" :label="p.label" :required="p.required">
-                      <template slot="label">
-                        <span>{{ p.label }}</span>
-                        <el-tooltip v-if="p.help" :content="p.help" placement="top">
-                          <i class="el-icon-question param-help-icon"></i>
-                        </el-tooltip>
-                      </template>
-                      <el-input v-if="p.type === 'string' || p.type === 'json-text'" v-model="u[p.key]"
-                                :placeholder="p.placeholder" style="width:100%"></el-input>
-                      <el-input-number v-else-if="p.type === 'int'" v-model="u[p.key]"
-                                       :controls="false" style="width:100%"></el-input-number>
-                      <el-select v-else-if="p.type === 'select'" v-model="u[p.key]" style="width:100%">
-                        <el-option v-for="o in p.options || []" :key="o" :label="o" :value="o"></el-option>
-                      </el-select>
-                      <el-input v-else-if="p.type === 'string-list' || p.type === 'port-list'"
-                                :value="listToText(u[p.key])" placeholder="逗号分隔"
-                                style="width:100%" @input="v => u[p.key] = textToList(v)"></el-input>
-                      <div v-else-if="p.type === 'table'">
-                        <div class="tbl-toolbar">
-                          <el-button size="mini" icon="el-icon-plus" @click="addTableRow(u, p)">添加行</el-button>
-                        </div>
-                        <el-table :data="u[p.key] || []" border size="mini">
-                          <el-table-column v-for="col in p.columns || []" :key="col.key" :label="col.label" min-width="110">
-                            <template slot-scope="sc">
-                              <el-input-number v-if="col.type === 'int'" v-model="sc.row[col.key]"
-                                               size="mini" :controls="false" style="width:100%"></el-input-number>
-                              <el-input v-else v-model="sc.row[col.key]" size="mini"></el-input>
-                            </template>
-                          </el-table-column>
-                          <el-table-column label="操作" width="55" align="center">
-                            <template slot-scope="sc">
-                              <el-button type="text" size="mini" icon="el-icon-delete" class="danger-btn"
-                                         @click="(u[p.key] || []).splice(sc.$index, 1)"></el-button>
-                            </template>
-                          </el-table-column>
-                        </el-table>
-                      </div>
-                    </el-form-item>
-
-                    <el-form-item label="设备">
-                      <div class="tbl-toolbar">
-                        <el-button size="mini" icon="el-icon-plus" @click="addRunDevice(u)">添加设备</el-button>
-                        <span class="tbl-count">模板 + 厂商精确匹配一条绑定；只列已绑定脚本的组合</span>
-                      </div>
-                      <el-table :data="u.devices || []" border size="mini">
-                        <el-table-column label="#" width="42" align="center">
-                          <template slot-scope="sc">{{ sc.row._member_id }}</template>
-                        </el-table-column>
-                        <el-table-column label="主机名" min-width="130">
-                          <template slot-scope="sc">
-                            <el-input v-model="sc.row._hostname" size="mini" placeholder="主机名"></el-input>
-                          </template>
-                        </el-table-column>
-                        <el-table-column label="序列号" min-width="120">
-                          <template slot-scope="sc">
-                            <el-input v-model="sc.row._sn" size="mini" placeholder="SN"></el-input>
-                          </template>
-                        </el-table-column>
-                        <el-table-column label="模板" width="180">
-                          <template slot-scope="sc">
-                            <el-select v-model="sc.row.tid" size="mini" style="width:100%"
-                                       @change="v => onDeviceTidChange(sc.row)">
-                              <el-option v-for="t in tidOptions" :key="t.tid" :label="t.name" :value="t.tid"></el-option>
-                            </el-select>
-                          </template>
-                        </el-table-column>
-                        <el-table-column label="厂商" width="130">
-                          <template slot-scope="sc">
-                            <el-select v-model="sc.row.vendor" size="mini" style="width:100%">
-                              <el-option v-for="v in boundVendors(sc.row.tid)" :key="v" :label="v" :value="v"></el-option>
-                            </el-select>
-                          </template>
-                        </el-table-column>
-                        <el-table-column label="操作" width="50" align="center">
-                          <template slot-scope="sc">
-                            <el-button type="text" size="mini" icon="el-icon-delete" class="danger-btn"
-                                       @click="(u.devices || []).splice(sc.$index, 1)"></el-button>
-                          </template>
-                        </el-table-column>
-                      </el-table>
-                    </el-form-item>
-                  </el-form>
-                </el-collapse-item>
-              </el-collapse>
             </div>
           </div>
         </el-col>
@@ -567,13 +457,14 @@
                 </div>
                 <el-table :data="runDevices" border size="mini" highlight-current-row
                           @current-change="selectRunDevice">
-                  <el-table-column prop="_hostname" label="主机名" min-width="130" show-overflow-tooltip></el-table-column>
-                  <el-table-column prop="_unit_name" label="单元" width="100" show-overflow-tooltip></el-table-column>
-                  <el-table-column prop="_member_id" label="序号" width="55" align="center"></el-table-column>
-                  <el-table-column label="模板" width="150" show-overflow-tooltip>
+                  <el-table-column prop="_ip" label="设备IP" min-width="130" show-overflow-tooltip></el-table-column>
+                  <el-table-column label="模板" width="170" show-overflow-tooltip>
                     <template slot-scope="sg">{{ tplName(sg.row.tid) }}</template>
                   </el-table-column>
                   <el-table-column prop="vendor" label="厂商" width="100"></el-table-column>
+                  <el-table-column label="顺序" width="60" align="center">
+                    <template slot-scope="sg">{{ sg.row.order }}</template>
+                  </el-table-column>
                   <el-table-column label="模式" width="70" align="center">
                     <template slot-scope="sg">
                       <el-tag size="mini" :type="sg.row.mode === 'create' ? 'success' : 'warning'">
@@ -583,8 +474,8 @@
                   </el-table-column>
                   <el-table-column label="对齐" width="70" align="center">
                     <template slot-scope="sg">
-                      <el-tag size="mini" :type="alignOf(sg.row._hostname).ok ? 'success' : 'danger'">
-                        {{ alignOf(sg.row._hostname).ok ? '通过' : '缺参' }}
+                      <el-tag size="mini" :type="alignOf(sg.row._ip).ok ? 'success' : 'danger'">
+                        {{ alignOf(sg.row._ip).ok ? '通过' : '缺参' }}
                       </el-tag>
                     </template>
                   </el-table-column>
@@ -613,12 +504,6 @@ import poapApi from '@/api/mapis/poap_interface.js'
 import intentApi from '@/api/mapis/poap_intent_interface.js'
 import { PARAM_TYPES, COLUMN_TYPES } from './utils/params'
 
-// 意图入参只分两级：整批填一次 / 每个单元填一次
-const INTENT_SCOPES = [
-  { value: 'batch', label: '批次级' },
-  { value: 'unit', label: '单元级' }
-]
-
 const LIST_TYPES = ['string-list', 'port-list']
 
 // 下发顺序默认值：增量在前（上游互联口先起来），新建在后
@@ -636,8 +521,8 @@ function blankIntent() {
     description: '',
     tags: [],
     is_active: 1,
-    unit_size: 2,
-    version: 1,
+    code: '',
+    code_version: 1,
     input_schema: [],
     bindings: [],
     test_inputs: []
@@ -645,7 +530,7 @@ function blankIntent() {
 }
 
 function blankInputParam() {
-  return { key: '', label: '', type: 'string', scope: 'unit', required: false, help: '' }
+  return { key: '', label: '', type: 'string', required: false, help: '' }
 }
 
 function clone(o) {
@@ -665,25 +550,21 @@ export default {
       editing: null,
       isNew: false,
       tab: 'basic',
-      bindCodeTab: '0',
       // 脚本历史版本（只查看）
-      // 单脚本测试
+      // 转换脚本测试
       testVisible: false,
-      testBinding: null,
       testInputsText: '',
       testing: false,
       testResult: null,
       testError: '',
       historyVisible: false,
-      historyBinding: null,
       historyList: [],
       historyLoading: false,
       snapshotDetail: null,
       // 试运行
       runVisible: false,
       runIntentDef: null,
-      runInputs: { units: [] },
-      runExpanded: ['0'],
+      runInputs: {},
       running: false,
       runLogs: [],
       runDevices: [],
@@ -698,17 +579,14 @@ export default {
   computed: {
     PARAM_TYPES() { return PARAM_TYPES },
     COLUMN_TYPES() { return COLUMN_TYPES },
-    INTENT_SCOPES() { return INTENT_SCOPES },
 
-    batchInputs() {
-      return this.inputsOf('batch')
+    // 试运行的参数表：意图定义里的一整张入参清单，不区分级别
+    runParams() {
+      const def = this.runIntentDef
+      return (def && def.input_schema) || []
     },
 
-    unitInputs() {
-      return this.inputsOf('unit')
-    },
-
-    // 已引用模板里存在、但本意图没有绑定脚本的厂商（只提示，不自动建行）
+    // 已引用模板里存在、但本意图没有绑定的厂商（只提示，不自动建行）
     unboundVendors() {
       const list = (this.editing && this.editing.bindings) || []
       const tids = []
@@ -726,23 +604,8 @@ export default {
       return out
     },
 
-    // 试运行里可选的模板：绑定里出现过的模板去重
-    tidOptions() {
-      const list = this.runIntentDef ? (this.runIntentDef.bindings || []) : []
-      const seen = {}
-      const out = []
-      list.forEach(b => {
-        if (b.tid && !seen[b.tid]) {
-          seen[b.tid] = true
-          out.push({ tid: b.tid, name: this.tplName(b.tid) })
-        }
-      })
-      return out
-    },
-
     testLabel() {
-      const b = this.testBinding
-      return b ? `${this.tplName(b.tid)} · ${b.vendor || '未选厂商'}` : ''
+      return (this.editing && this.editing.name) || '未命名意图'
     },
 
     testParamsJson() {
@@ -751,8 +614,7 @@ export default {
     },
 
     historyLabel() {
-      const b = this.historyBinding
-      return b ? `${this.tplName(b.tid)} · ${b.vendor}` : ''
+      return (this.editing && this.editing.name) || '未命名意图'
     },
 
     runJson() {
@@ -763,12 +625,6 @@ export default {
 
   methods: {
     vendorTagType,
-
-    inputsOf(scope) {
-      const def = this.runIntentDef
-      const list = (def && def.input_schema) || []
-      return list.filter(p => (p.scope || 'unit') === scope)
-    },
 
     fmtTime(ts) {
       if (!ts) return '—'
@@ -801,9 +657,12 @@ export default {
       intentApi.getIntent({ iid: row.iid }).then(def => {
         const d = clone(def)
         d.input_schema = d.input_schema || []
-        d.bindings = (d.bindings || []).map(b => Object.assign({ tid: '', vendor: '', code: '', version: 1 }, b))
+        d.bindings = (d.bindings || []).map(b => Object.assign({
+          tid: '', vendor: '', mode: 'create', order: DEFAULT_ORDER.create
+        }, b))
         d.tags = d.tags || []
         d.code = d.code || ''
+        d.code_version = d.code_version || 1
         this.editing = d
         this.isNew = false
         this.tab = 'basic'
@@ -832,13 +691,11 @@ export default {
       const errs = []
       if (!def.name) errs.push('意图名称不能为空')
       const keys = {}
-      const scopes = {}
       ;(def.input_schema || []).forEach((p, i) => {
         if (!p.key) errs.push(`第 ${i + 1} 个入参缺少参数名`)
         if (keys[p.key]) errs.push(`入参 key 重复：${p.key}`)
         keys[p.key] = true
         if (!p.label) errs.push(`入参 ${p.key} 缺少显示名称`)
-        scopes[p.key] = p.scope || 'unit'
       })
       if (!(def.bindings || []).length) errs.push('至少绑定一个模板')
       // 一条绑定 = 模板 × 厂商，同一组合只能出现一次
@@ -856,8 +713,8 @@ export default {
         const combo = `${b.tid}||${b.vendor}`
         if (combos[combo]) errs.push(`绑定重复：${label}`)
         combos[combo] = true
-        if (!b.code || !String(b.code).trim()) errs.push(`绑定 ${label} 缺少转换脚本`)
       })
+      if (!def.code || !String(def.code).trim()) errs.push('转换脚本不能为空')
       return errs
     },
 
@@ -923,10 +780,8 @@ export default {
         tid: tpl.tid || '',
         vendor: vendors[0] || '',
         mode: 'create',
-        order: DEFAULT_ORDER.create,
-        code: ''
+        order: DEFAULT_ORDER.create
       })
-      this.bindCodeTab = String(this.editing.bindings.length - 1)
     },
 
     // 模式只决定默认下发顺序（增量先于新建），不影响渲染内容；
@@ -950,40 +805,16 @@ export default {
       return (tpl && tpl.vendors) || []
     },
 
-    // 该模板下已写好脚本的厂商，供试运行选择；未绑定的组合不给选
-    boundVendors(tid) {
-      const list = this.runIntentDef ? (this.runIntentDef.bindings || []) : []
-      return list.filter(b => b.tid === tid).map(b => b.vendor)
-    },
-
-    onDeviceTidChange(row) {
-      const vs = this.boundVendors(row.tid)
-      if (vs.indexOf(row.vendor) < 0) row.vendor = vs[0] || ''
-    },
-
-    addRunDevice(u) {
-      const bindings = (this.runIntentDef && this.runIntentDef.bindings) || []
-      const first = bindings[0] || {}
-      u.devices.push({
-        _member_id: (u.devices.length || 0) + 1,
-        _hostname: '',
-        _sn: '',
-        tid: first.tid || '',
-        vendor: first.vendor || ''
-      })
-    },
-
-    openTest(b) {
-      this.testBinding = b
+    openTest() {
       this.testResult = null
       this.testError = ''
       // 没填过就按入参清单和朴素的值造一份示例
-      if (!this.testInputsText) this.testInputsText = JSON.stringify(this.sampleInputs(b), null, 2)
+      if (!this.testInputsText) this.testInputsText = JSON.stringify(this.sampleInputs(), null, 2)
       this.testVisible = true
     },
 
-    // 按意图的入参清单造示例：批次级/单元级字段取默认值，设备标识给占位
-    sampleInputs(b) {
+    // 按意图的入参清单造示例：只包含参数表本身的字段
+    sampleInputs() {
       const out = {}
       ;(this.editing.input_schema || []).forEach(p => {
         if (!p.key) return
@@ -993,18 +824,11 @@ export default {
         else if (p.type === 'port-list' || p.type === 'string-list') out[p.key] = []
         else out[p.key] = ''
       })
-      out._hostname = 'rsw-01'
-      out._sn = ''
-      out._unit_name = '单元 1'
-      out._member_id = 1
-      if (b && b.tid) out.tid = b.tid
-      if (b && b.vendor) out.vendor = b.vendor
-      out._devices = [{ _hostname: 'rsw-01', _member_id: 1, _unit_name: '单元 1', _sn: '' }]
       return out
     },
 
     fillSampleInputs() {
-      this.testInputsText = JSON.stringify(this.sampleInputs(this.testBinding), null, 2)
+      this.testInputsText = JSON.stringify(this.sampleInputs(), null, 2)
     },
 
     runTest() {
@@ -1020,15 +844,15 @@ export default {
         return
       }
 
-      const b = this.testBinding || {}
       this.testing = true
       this.testError = ''
       this.testResult = null
       intentApi.testScript({
-        code: b.code || '',
+        code: (this.editing && this.editing.code) || '',
         inputs: inputs,
-        tid: b.tid || '',
-        vendor: b.vendor || ''
+        bindings: ((this.editing && this.editing.bindings) || [])
+          .filter(b => b.tid && b.vendor)
+          .map(b => ({ tid: b.tid, vendor: b.vendor }))
       }).then(r => {
         this.testResult = r || {}
       }).catch(err => {
@@ -1039,21 +863,19 @@ export default {
       }).finally(() => { this.testing = false })
     },
 
-    openHistory(b) {
-      this.historyBinding = b
+    openHistory() {
       this.snapshotDetail = null
       this.historyList = []
       this.historyVisible = true
       this.historyLoading = true
-      intentApi.listSnapshots({ iid: this.editing.iid, tid: b.tid, vendor: b.vendor })
+      intentApi.listSnapshots({ iid: this.editing.iid })
         .then(list => { this.historyList = list || [] })
         .catch(err => this.$message.error(`加载历史版本失败：${err.message}`))
         .finally(() => { this.historyLoading = false })
     },
 
     openSnapshot(row) {
-      const b = this.historyBinding
-      intentApi.getSnapshot({ iid: this.editing.iid, tid: b.tid, vendor: b.vendor, version: row.version })
+      intentApi.getSnapshot({ iid: this.editing.iid, version: row.version })
         .then(d => { this.snapshotDetail = d })
         .catch(err => this.$message.error(`加载快照失败：${err.message}`))
     },
@@ -1068,18 +890,12 @@ export default {
       this.$message.success(msg)
     },
 
-    editBindingCode(idx) {
-      this.tab = 'code'
-      this.bindCodeTab = String(idx)
-    },
-
     // ==================== 试运行 ====================
 
     openRun(row) {
       intentApi.getIntent({ iid: row.iid }).then(def => {
         this.runIntentDef = def
         this.runInputs = this.buildRunInputs(def)
-        this.runExpanded = ['0']
         this.runLogs = []
         this.runDevices = []
         this.runAlign = []
@@ -1091,44 +907,16 @@ export default {
       }).catch(err => this.$message.error(`加载意图失败：${err.message}`))
     },
 
-    // 按入参清单造一份空白输入：批次级放根上，单元级放 units[i]
+    // 入参就是一张平铺的参数表，按默认值初始化；设备由脚本推导
     buildRunInputs(def) {
-      const inputs = { units: [] }
-      const list = (def && def.input_schema) || []
-      list.filter(p => (p.scope || 'unit') === 'batch').forEach(p => {
-        this.$set(inputs, p.key, p.default !== undefined ? p.default : '')
+      const inputs = {}
+      ;((def && def.input_schema) || []).forEach(p => {
+        if (!p.key) return
+        if (LIST_TYPES.indexOf(p.type) >= 0) this.$set(inputs, p.key, [])
+        else if (p.type === 'table') this.$set(inputs, p.key, [])
+        else this.$set(inputs, p.key, p.default !== undefined ? p.default : '')
       })
-      const unit = this.blankRunUnit(def)
-      inputs.units.push(unit)
       return inputs
-    },
-
-    blankRunUnit(def) {
-      const u = { _unit_name: `单元 ${(this.runInputs && this.runInputs.units ? this.runInputs.units.length : 0) + 1}`, devices: [] }
-      const list = (def && def.input_schema) || []
-      list.filter(p => (p.scope || 'unit') === 'unit').forEach(p => {
-        if (LIST_TYPES.indexOf(p.type) >= 0) u[p.key] = []
-        else if (p.type === 'table') u[p.key] = []
-        else u[p.key] = p.default !== undefined ? p.default : ''
-      })
-      // 设备行默认取第一条绑定的模板和厂商，台数取意图的单元设备数
-      const first = ((def && def.bindings) || [])[0] || {}
-      const n = def && def.unit_size ? def.unit_size : 1
-      for (let i = 1; i <= n; i++) {
-        u.devices.push({
-          _member_id: i,
-          _hostname: '',
-          _sn: '',
-          tid: first.tid || '',
-          vendor: first.vendor || ''
-        })
-      }
-      return u
-    },
-
-    addRunUnit() {
-      this.runInputs.units.push(this.blankRunUnit(this.runIntentDef))
-      this.runExpanded = [String(this.runInputs.units.length - 1)]
     },
 
     listToText(v) {
@@ -1146,34 +934,16 @@ export default {
       u[p.key].push(row)
     },
 
-    // 提交前的必填校验，错误按单元归并
+    // 提交前的必填校验：只校验参数表本身，设备由脚本推导
     validateRunInputs() {
       const errs = []
       const def = this.runIntentDef
       const list = (def && def.input_schema) || []
-      list.filter(p => (p.scope || 'unit') === 'batch' && p.required).forEach(p => {
+      list.filter(p => p.required).forEach(p => {
         const v = this.runInputs[p.key]
-        if (v === '' || v === undefined || v === null) errs.push(`批次级参数「${p.label || p.key}」未填`)
-      })
-      ;(this.runInputs.units || []).forEach((u, gi) => {
-        const name = u._unit_name || `单元 ${gi + 1}`
-        list.filter(p => (p.scope || 'unit') === 'unit' && p.required).forEach(p => {
-          const v = u[p.key]
-          if (v === '' || v === undefined || v === null || (Array.isArray(v) && !v.length)) {
-            errs.push(`${name}：「${p.label || p.key}」未填`)
-          }
-        })
-        const bindings = def.bindings || []
-        ;(u.devices || []).forEach((d, di) => {
-          const who = `${name} 第 ${di + 1} 台`
-          if (!String(d._hostname || '').trim()) errs.push(`${who}设备缺少主机名`)
-          if (!d.tid) errs.push(`${who}设备未选模板`)
-          if (!d.vendor) errs.push(`${who}设备未选厂商`)
-          if (d.tid && d.vendor && !bindings.some(b => b.tid === d.tid && b.vendor === d.vendor)) {
-            errs.push(`${who}设备：模板 ${d.tid} 没有 ${d.vendor} 的绑定脚本`)
-          }
-        })
-        if (!(u.devices || []).length) errs.push(`${name} 没有设备行`)
+        if (v === '' || v === undefined || v === null || (Array.isArray(v) && !v.length)) {
+          errs.push(`参数「${p.label || p.key}」未填`)
+        }
       })
       return errs
     },
@@ -1194,7 +964,7 @@ export default {
           this.currentRunDevice = this.runDevices[0] || null
           this.renderOf(this.currentRunDevice)
           if (this.runDevices.length) {
-            this.$message.success(`生成 ${this.runDevices.length} 台设备意图`)
+            this.$message.success(`生成 ${this.runDevices.length} 份配置`)
           }
         })
         .catch(err => {
@@ -1205,8 +975,8 @@ export default {
         .finally(() => { this.running = false })
     },
 
-    alignOf(hostname) {
-      const a = (this.runAlign || []).find(x => x.hostname === hostname)
+    alignOf(ip) {
+      const a = (this.runAlign || []).find(x => x.ip === ip)
       return a || { ok: false, missing: [], extra: [], message: '' }
     },
 
@@ -1270,6 +1040,7 @@ export default {
 .snap-ops { margin-top: 8px; text-align: right; }
 .head-extra { font-weight: normal; color: #909399; font-size: 12px; margin-left: 8px; }
 .snap-label { font-size: 12px; color: #606266; margin: 10px 0 4px; }
+.mono { font-family: Menlo, Consolas, monospace; font-size: 12px; }
 .elapsed { font-size: 11px; color: #909399; margin-left: 8px; }
 .test-error {
   margin: 0 12px 8px; padding: 8px 10px; border-radius: 3px;

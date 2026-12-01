@@ -101,6 +101,16 @@
                     <span style="margin-left: 8px; color: #909399; font-size: 12px;">{{ data.role }}</span>
                   </span>
                 </span>
+                <span v-else-if="data.is_gap" style="display: flex; align-items: center; width: 100%; opacity: 0.6;">
+                  <i class="el-icon-document" style="color: #C0C4CC; margin-right: 8px; font-size: 16px;"></i>
+                  <span style="flex: 1;">
+                    <span style="font-weight: 600; color: #C0C4CC;">{{ data.ip }}/{{data.mask}}</span>
+                    <el-tag size="mini" type="info" style="margin-left: 8px;">空闲</el-tag>
+                    <span v-if="data.used_per" style="margin-left: 8px; padding: 2px 6px; background: #F4F4F5; border-radius: 3px; font-size: 11px; color: #C0C4CC;">
+                      使用率: {{data.used_per}}
+                    </span>
+                  </span>
+                </span>
                 <span v-else style="display: flex; align-items: center; width: 100%;">
                   <i :class="data.children && data.children.length > 0 ? 'el-icon-folder' : 'el-icon-document'"
                      :style="{color: data.children && data.children.length > 0 ? '#E6A23C' : '#67C23A', marginRight: '8px', fontSize: '16px'}"></i>
@@ -123,7 +133,53 @@
       </el-scrollbar>
 
       <div v-if="Object.keys(click_node_info).length>0" style="flex: 1; padding: 0 20px;">
-        <div>
+        <div v-if="click_node_info.is_gap">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 15px; background: #F4F4F5; border: 1px dashed #C0C4CC; border-radius: 8px;">
+            <div style="display: flex; align-items: center;">
+              <i class="el-icon-location-information" style="font-size: 24px; color: #C0C4CC; margin-right: 12px;"></i>
+              <span style="font-size: 18px; font-weight: 600; color: #909399;">
+                {{ click_node_info.ip }}/{{click_node_info.mask}}
+              </span>
+              <el-tag size="small" style="margin-left: 12px;" type="info">空闲</el-tag>
+            </div>
+            <div>
+              <el-button type="primary" size="small" icon="el-icon-plus" @click="registerGapNode(click_node_info)">登记为正式网段</el-button>
+            </div>
+          </div>
+
+          <el-card shadow="hover">
+            <el-row :gutter="20">
+              <el-col :span="24">
+                <div class="info-item">
+                  <div class="info-label">
+                    <i class="el-icon-sort"></i>
+                    <span>IP范围</span>
+                  </div>
+                  <div class="info-value">
+                    {{intToIp(click_node_info.start_ip)}} - {{intToIp(click_node_info.end_ip)}}
+                    <el-tag size="mini" type="info" style="margin-left: 10px;">
+                      合计 {{click_node_info.end_ip-click_node_info.start_ip-1}} 个
+                    </el-tag>
+                  </div>
+                </div>
+              </el-col>
+            </el-row>
+            <el-row :gutter="20">
+              <el-col :span="12">
+                <div class="info-item">
+                  <div class="info-label">
+                    <i class="el-icon-pie-chart"></i>
+                    <span>使用率</span>
+                  </div>
+                  <div class="info-value">
+                    <el-progress :percentage="parseFloat(click_node_info.used_per) || 0" :color="getProgressColor(click_node_info.used_per)"></el-progress>
+                  </div>
+                </div>
+              </el-col>
+            </el-row>
+          </el-card>
+        </div>
+        <div v-else>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
             <div style="display: flex; align-items: center;">
               <i class="el-icon-location-information" style="font-size: 24px; color: #FFF; margin-right: 12px;"></i>
@@ -287,7 +343,7 @@
           </el-card>
         </div>
 
-        <div style="margin-top: 20px;margin-bottom: 10px;">
+        <div v-if="!click_node_info.is_gap" style="margin-top: 20px;margin-bottom: 10px;">
           <div v-if="click_node_info.children && click_node_info.children.length>0">
             <el-alert
               title="此网段包含子网段，请在左侧树中选择具体子网段查看IP地址信息"
@@ -1015,6 +1071,16 @@ export default {
       return data.ip.indexOf(value) !== -1
     },
 
+    // 把空闲占位网段登记为正式网段：带入新增网段对话框
+    registerGapNode(node) {
+      this.address_view_option = {
+        netaddr: `${node.ip}/${node.mask}`,
+        start_ip: this.intToIp(node.start_ip),
+        end_ip: this.intToIp(node.end_ip)
+      }
+      this.dialog_view_cfg = true
+    },
+
     // 点击树节点
     show_node(node, treeNode) {
       console.log("点击了====", node)
@@ -1032,6 +1098,11 @@ export default {
       this.click_node_info = node
       this.filter_address_flag = false
       let that = this
+
+      if (node.is_gap) {
+        // 空闲占位节点：不是真实网段记录，不查IP列表
+        return
+      }
 
       if (this.click_node_info.children && this.click_node_info.children.length > 0) {
         console.log("展示子网段")
@@ -1803,8 +1874,8 @@ export default {
     // 处理树节点勾选变化
     handleCheckChange() {
       if (this.$refs.ipTree) {
-        // 文件夹是虚拟节点，不参与删除/移动
-        this.selectedNetworks = this.$refs.ipTree.getCheckedNodes().filter(n => !n.is_group)
+        // 文件夹和空闲占位都是虚拟节点，不参与删除/移动
+        this.selectedNetworks = this.$refs.ipTree.getCheckedNodes().filter(n => !n.is_group && !n.is_gap)
       }
     },
 
