@@ -1021,10 +1021,6 @@ export default {
       })
     },
 
-    isL3(tpl) {
-      return tpl && tpl.arch_type && /bgp/i.test(tpl.arch_type)
-    },
-
     // ===== 最小单元扩张 =====
     // 新单元的默认名称：取已有单元名末尾数字的最大值 +1
     nextUnitName(groups) {
@@ -1480,108 +1476,10 @@ export default {
   border-radius: 4px;
 }
 
-.global-form {
-  padding-bottom: 5px;
-}
-
-.arch-hint {
-  background: #f4f4f5;
-  border-left: 3px solid #909399;
-  padding: 8px 12px;
-  font-size: 12px;
-  color: #606266;
-  margin-bottom: 15px;
-  line-height: 1.6;
-}
-
-.arch-hint i {
-  margin-right: 5px;
-  color: #909399;
-}
-
-.group-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #303133;
-}
-
-.group-title {
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-
-.group-title .el-tag {
-  margin-right: 6px;
-}
-
-.group-meta {
-  color: #909399;
-  font-size: 12px;
-  margin-left: 10px;
-}
-
 .del-btn {
   margin-left: auto;
   margin-right: 15px;
   color: #f56c6c;
-}
-
-.group-form {
-  padding: 10px 5px 0;
-}
-
-.dev-table {
-  width: 100%;
-}
-
-.port-label {
-  margin: 0 8px 0 15px;
-  font-size: 12px;
-  color: #606266;
-}
-
-.link-count {
-  margin-left: 12px;
-  font-size: 12px;
-  color: #409eff;
-  font-weight: 600;
-}
-
-.peer-ports {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.peer-port-item {
-  display: flex;
-  align-items: center;
-  margin-right: 12px;
-  margin-bottom: 6px;
-}
-
-.pp-idx {
-  font-size: 11px;
-  color: #909399;
-  margin-right: 4px;
-  min-width: 22px;
-}
-
-.pp-hint {
-  font-size: 11px;
-  color: #909399;
-  line-height: 1.6;
-}
-
-.pp-hint i {
-  margin-right: 3px;
 }
 
 .step-footer {
@@ -1639,59 +1537,6 @@ export default {
   margin-top: 2px;
 }
 
-/* ===== 互联卡片 ===== */
-.ic-card {
-  border-bottom: 1px solid #f0f0f0;
-  padding: 10px 12px;
-}
-
-.ic-card:last-child {
-  border-bottom: none;
-}
-
-.ic-head {
-  margin-bottom: 6px;
-}
-
-.ic-mdu {
-  font-size: 12px;
-  font-weight: 600;
-  margin-left: 6px;
-  color: #303133;
-}
-
-.ic-vlan {
-  font-size: 11px;
-  color: #e6a23c;
-  margin-left: 8px;
-}
-
-.ic-side {
-  font-size: 12px;
-  color: #409eff;
-  font-family: Menlo, Consolas, monospace;
-  line-height: 1.8;
-}
-
-.ic-hosts {
-  color: #909399;
-  font-size: 11px;
-  margin-left: 6px;
-}
-
-.ic-links {
-  margin-top: 5px;
-  padding-left: 8px;
-  border-left: 2px solid #ebeef5;
-}
-
-.ic-link {
-  font-size: 11px;
-  color: #606266;
-  font-family: Menlo, Consolas, monospace;
-  line-height: 1.7;
-}
-
 /* ===== JSON / 配置展示 ===== */
 .json-view,
 .config-view {
@@ -1712,11 +1557,6 @@ export default {
 
 .config-view {
   height: 560px;
-}
-
-.chg-text {
-  font-size: 12px;
-  color: #606266;
 }
 
 /* ===== 批次 ===== */
@@ -1802,20 +1642,7 @@ export default {
 }
 
 /* ===== 模板管理 ===== */
-.tpl-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-.tpl-row-name { font-weight:600; margin-right:6px; }
-.tpl-editor { padding:15px 15px 70px; }
-.drawer-footer { position:absolute; bottom:0; left:0; right:0; padding:12px 15px;
-  border-top:1px solid #ebeef5; background:#fff; text-align:right; }
-.frag-cls { margin-bottom:15px; }
-.frag-cls-head { font-weight:600; color:#303133; padding:5px 0;
-  border-bottom:1px solid #ebeef5; margin-bottom:8px; }
-.frag-cb { display:block; margin:6px 0; }
-.frag-key { font-family:Menlo,Consolas,monospace; font-size:11px; color:#409eff; margin-right:6px; }
-.frag-label { color:#606266; }
-.param-toolbar { margin-bottom:10px; display:flex; align-items:center; }
-.param-toolbar .el-button { margin-left:8px; }
-.param-tip { font-size:12px; color:#909399; margin-left:12px; }
+
 .danger-btn { color:#f56c6c; }
 
 /* ===== 模板卡片 ===== */
@@ -1833,15 +1660,10 @@ export default {
 .tpl-descr { font-size:12px; color:#606266; line-height:1.6; margin-bottom:8px; min-height:34px; }
 .tpl-meta { margin-bottom:8px; }
 .tpl-meta .el-tag { margin:0 4px 4px 0; }
-.tpl-frag { font-size:11px; margin-bottom:8px; }
-.tf-label { color:#909399; }
-.tf-tag { margin:0 3px 3px 0; }
-.tpl-param-sum { font-size:12px; color:#606266; padding-top:6px; border-top:1px dashed #ebeef5; }
+
 .plist-head { background:#f4f4f5; padding:6px 10px; font-size:12px; font-weight:600;
   color:#303133; border-bottom:1px solid #ebeef5; }
 .plist-note { font-weight:normal; color:#909399; margin-left:10px; font-size:11px; }
-.frag-req { font-size:11px; color:#e6a23c; margin-left:8px; }
-.src-tag { margin:0 3px 2px 0; }
 
 /* ===== 动态表单 ===== */
 .dyn-section { border:1px solid #ebeef5; border-radius:4px; padding:15px; margin-bottom:15px; }
@@ -1851,7 +1673,7 @@ export default {
 .dyn-group-form { padding:10px 5px 0; }
 .group-title-new { display:flex; align-items:center; width:100%; }
 .group-title-new .el-tag { margin-right:6px; }
-.dev-table-new { width:100%; }
+
 .dev-title-name { margin-left:6px; font-size:12px; color:#606266; }
 .param-help-icon { margin-left:4px; color:#909399; cursor:help; font-size:13px; vertical-align:middle; }
 .tbl-toolbar { margin-bottom:6px; }

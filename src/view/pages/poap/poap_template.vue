@@ -15,7 +15,7 @@
     </div>
 
     <el-table :data="filteredTemplates" border size="mini" v-loading="loading">
-      <el-table-column prop="name" label="模板名称" min-width="190">
+      <el-table-column prop="name" label="模板名称" min-width="260" show-overflow-tooltip>
         <template slot-scope="s">
           <span class="tn">{{ s.row.name }}</span>
           <el-tag v-if="!s.row.is_active" size="mini" type="info">停用</el-tag>
@@ -24,7 +24,7 @@
       <el-table-column label="架构类型" width="130" align="center">
         <template slot-scope="s">{{ s.row.arch_type || '—' }}</template>
       </el-table-column>
-      <el-table-column label="厂商" width="180" align="center">
+      <el-table-column label="厂商" min-width="170" align="center">
         <template slot-scope="s">
           <el-tag v-for="v in s.row.vendors" :key="v" size="mini" :type="vendorTagType(v)" class="st">{{ v }}</el-tag>
           <span v-if="!(s.row.vendors || []).length" class="muted">—</span>
@@ -33,13 +33,13 @@
       <el-table-column label="最小扩张单元" width="110" align="center">
         <template slot-scope="s">{{ s.row.min_expand_unit || 1 }} 台</template>
       </el-table-column>
-      <el-table-column label="更新" width="150" align="center">
+      <el-table-column label="更新" width="160" align="center">
         <template slot-scope="s">{{ fmtTime(s.row.updated_at) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="175" align="center">
+      <el-table-column label="操作" width="170" align="center">
         <template slot-scope="s">
           <el-button type="text" size="mini" @click="editTpl(s.row)">编辑</el-button>
-          <el-button type="text" size="mini" @click="useTpl(s.row)">用于规划</el-button>
+          <el-button type="text" size="mini" @click="useTpl(s.row)">使用</el-button>
           <el-button type="text" size="mini" @click="dupTpl(s.row)">复制</el-button>
           <el-button type="text" size="mini" class="danger" @click="delTpl(s.row)">删除</el-button>
         </template>

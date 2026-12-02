@@ -40,7 +40,6 @@
         <template slot-scope="s">
           <el-button type="text" size="mini" @click="editIntent(s.row)">编辑</el-button>
           <el-button type="text" size="mini" @click="openRun(s.row)">试运行</el-button>
-          <el-button type="text" size="mini" @click="dupIntent(s.row)">复制</el-button>
           <el-button type="text" size="mini" class="danger" @click="delIntent(s.row)">删除</el-button>
         </template>
       </el-table-column>
@@ -403,7 +402,12 @@
       <el-row :gutter="16">
         <el-col :span="11">
           <div class="panel run-panel">
-            <div class="panel-head">入参</div>
+            <div class="panel-head">
+              入参
+              <el-button type="text" size="mini" @click="openImport" style="float:right;padding:0">
+                编辑入参 JSON
+              </el-button>
+            </div>
             <div class="run-form">
               <el-form label-width="140px" size="small" label-position="left">
                 <el-form-item v-for="p in runParams" :key="p.key" :label="p.label" :required="p.required">
@@ -500,6 +504,24 @@
         <el-button size="small" @click="runVisible = false">关闭</el-button>
         <el-button size="small" :disabled="!runDevices.length" @click="submitToOrder">提交工单</el-button>
         <el-button size="small" type="primary" :loading="running" @click="doRun">运行转换</el-button>
+      </div>
+    </el-dialog>
+
+    <!-- ========== 编辑入参 JSON ========== -->
+    <el-dialog title="编辑入参 JSON" :visible.sync="importVisible" width="760px" append-to-body
+               :close-on-click-modal="false">
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom:10px">
+        <template slot="title">
+          导入会<b>整体替换</b>当前入参。内容已预填为当前入参，可直接改完再导入，也可以整段粘贴新的 JSON；
+          表格行里的端口列是逗号分隔字符串，也兼容带 iid / inputs 外层的格式。
+        </template>
+      </el-alert>
+      <el-input type="textarea" :rows="18" v-model="importText" class="import-ta"></el-input>
+      <div v-if="importError" class="render-msg">{{ importError }}</div>
+      <div slot="footer">
+        <el-button size="small" @click="importVisible = false">取消</el-button>
+        <el-button size="small" icon="el-icon-document-copy" @click="copyImportText">复制</el-button>
+        <el-button size="small" type="primary" icon="el-icon-check" @click="doImport">导入</el-button>
       </div>
     </el-dialog>
   </div>
@@ -645,7 +667,11 @@ export default {
       currentRunDevice: null,
       runTab: 'intent',
       renderText: '',
-      renderMsg: ''
+      renderMsg: '',
+      // 入参 JSON 编辑
+      importVisible: false,
+      importText: '',
+      importError: ''
     }
   },
 
@@ -741,13 +767,6 @@ export default {
         this.tab = 'basic'
         this.drawerVisible = true
       }).catch(err => this.$message.error(`加载意图失败：${err.message}`))
-    },
-
-    dupIntent(row) {
-      intentApi.duplicateIntent({ iid: row.iid }).then(() => {
-        this.load()
-        this.$message.success('已复制')
-      }).catch(err => this.$message.error(`复制失败：${err.message}`))
     },
 
     delIntent(row) {
@@ -1059,6 +1078,103 @@ export default {
         .finally(() => { this.running = false })
     },
 
+    // ==================== 入参 JSON 编辑 ====================
+
+    // 弹窗内容预填为当前入参，结构和 /poap/intent/run、/poap/intent/test 的 inputs 一致，改完再导入
+    openImport() {
+      this.importText = JSON.stringify(this.runInputs, null, 2)
+      this.importError = ''
+      this.importVisible = true
+    },
+
+    copyImportText() {
+      this.copyText(this.importText, '入参 JSON 已复制')
+    },
+
+    // 按入参清单里的类型把导入值规整成表单能直接用的形状：
+    // 顶层列表是数组；表格行里的 port-list 列是逗号分隔字符串（和转换脚本的约定一致）
+    normalizeImportValue(p, v) {
+      if (LIST_TYPES.indexOf(p.type) >= 0) {
+        if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean)
+        return this.textToList(v)
+      }
+      if (p.type === 'int') {
+        if (v === '' || v === null || v === undefined) return undefined
+        const n = Number(v)
+        return isNaN(n) ? undefined : n
+      }
+      if (p.type === 'table') {
+        if (!Array.isArray(v)) throw new Error(`「${p.label || p.key}」应是数组（每行一个对象）`)
+        return v.map((row, i) => {
+          if (!row || typeof row !== 'object' || Array.isArray(row)) {
+            throw new Error(`「${p.label || p.key}」第 ${i + 1} 行应是对象`)
+          }
+          const out = {}
+          ;(p.columns || []).forEach(c => {
+            const cv = row[c.key]
+            if (c.type === 'int') {
+              const n = Number(cv)
+              out[c.key] = (cv === '' || cv === null || cv === undefined || isNaN(n)) ? undefined : n
+            } else if (c.type === 'port-list') {
+              out[c.key] = Array.isArray(cv) ? cv.join(',') : (cv == null ? '' : String(cv))
+            } else {
+              out[c.key] = cv == null ? '' : String(cv)
+            }
+          })
+          return out
+        })
+      }
+      if (v === null || v === undefined) return ''
+      if (typeof v === 'object') return JSON.stringify(v)
+      return String(v)
+    },
+
+    doImport() {
+      let obj
+      try {
+        obj = JSON.parse(this.importText || '')
+      } catch (e) {
+        this.importError = `不是合法 JSON：${e.message}`
+        return
+      }
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+        this.importError = '顶层必须是 JSON 对象'
+        return
+      }
+      const schema = this.runParams.filter(p => p.key)
+      const keys = schema.map(p => p.key)
+      // 兼容 {iid, inputs: {...}} 外层格式（inputs 不是入参清单里的字段时才拆）
+      if (keys.indexOf('inputs') < 0 && obj.inputs && typeof obj.inputs === 'object' && !Array.isArray(obj.inputs)) {
+        obj = obj.inputs
+      }
+
+      const next = {}
+      const unknown = Object.keys(obj).filter(k => keys.indexOf(k) < 0)
+      try {
+        schema.forEach(p => {
+          if (Object.prototype.hasOwnProperty.call(obj, p.key)) {
+            next[p.key] = this.normalizeImportValue(p, obj[p.key])
+          }
+        })
+      } catch (e) {
+        this.importError = e.message
+        return
+      }
+      const hit = Object.keys(next)
+      if (!hit.length) {
+        this.importError = '没有匹配到任何入参字段，请检查 key 是否和入参清单一致'
+        return
+      }
+
+      // 整体替换：先按入参清单造一份默认值，再放入导入的字段
+      const base = this.buildRunInputs(this.runIntentDef)
+      hit.forEach(k => this.$set(base, k, next[k]))
+      this.runInputs = base
+
+      this.importVisible = false
+      this.$message.success(`已导入 ${hit.length} 个字段` + (unknown.length ? `，忽略未知字段：${unknown.join('、')}` : ''))
+    },
+
     // 占位：后续对接工单系统，把 runDevices 提交成一批变更工单
     submitToOrder() {
       this.$message.info('提交工单功能暂未对接，先占位')
@@ -1182,10 +1298,9 @@ export default {
 
 .run-form { padding: 12px 16px; max-height: 72vh; overflow-y: auto; }
 .run-dialog >>> .el-dialog__body { padding-top: 10px; }
-.run-sub { font-size: 13px; font-weight: 600; color: #303133; margin: 12px 0 8px; }
-.group-title-new { display: flex; align-items: center; width: 100%; }
-.group-title-new .el-tag { margin-right: 6px; }
+
 .tbl-toolbar { margin-bottom: 6px; }
+.import-ta >>> textarea { font-family: Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; }
 .param-help-icon { margin-left: 4px; color: #909399; cursor: help; font-size: 13px; vertical-align: middle; }
 
 .run-tabs { padding: 0 12px 12px; }
