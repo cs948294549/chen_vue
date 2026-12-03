@@ -196,15 +196,15 @@
 				network.on("doubleClick", function(params) {//双击事件
 					console.log("doubleClick event",params)
 					if (params.nodes.length != 0) {//确定为节点双击事件
-						console.log("doubleClick node")
+						// console.log("doubleClick node")
 						let click_node_id = params.nodes[0];
-						console.log(postdev[click_node_id]);
+						// console.log(postdev[click_node_id]);
 						that.$emit("click_node", postdev[click_node_id])
 					}else if(params.edges.length != 0){
-						console.log("doubleClick edgs")
+						// console.log("doubleClick edgs")
 						let click_edgs_id = params.edges[0];
-						console.log("edgs id",click_edgs_id);
-            that.$emit("click_link")
+						// console.log("edgs id",click_edgs_id);
+            			that.$emit("click_link")
 					}else{
 						console.log(JSON.stringify(that.getnodes))
 					}
@@ -223,9 +223,7 @@
 				//拖动结束后
 				network.on("dragEnd", function (params) {
 					if (params.nodes.length != 0 ) {
-						console.log(params.nodes);
 						let node_positon=network.getPositions(idlist);
-						console.log(JSON.stringify(node_positon));
 						that.saveNodePosition(node_positon);
 						//setGlobalPosition();
 					}
