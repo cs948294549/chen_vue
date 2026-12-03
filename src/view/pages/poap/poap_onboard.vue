@@ -692,8 +692,8 @@ function wrapLines(intent, body, cmt, isCisco) {
 }
 
 // 渲染一台设备的配置。渲染在后端做，返回 Promise。
-// strict 为 false 时后端把缺失参数渲染成 <<未填:名字>>，便于页面预览时看出漏填。
-function renderConfig(intent, template, strict) {
+// 一律走严格模式：缺参数直接失败，不在预览里生成带空串的半成品配置。
+function renderConfig(intent, template) {
   const vendor = intent.vendor
   const isCisco = vendor === 'cisco_nx' || vendor === 'cisco_ios' || vendor === 'cisco_xr'
   const cmt = isCisco ? '!' : '#'
@@ -714,12 +714,15 @@ function renderConfig(intent, template, strict) {
   return poapApi.renderTemplate({
     source: tplText,
     context: buildContext(intent),
-    strict: strict === true
+    strict: true
   }).then(res => {
     const r = (res && res.data && res.data.data) || {}
     if (!r.ok) {
       const msgs = (r.errors || []).map(e =>
         `${cmt} ${e.lineno ? `第 ${e.lineno} 行：` : ''}${e.message}`)
+      if (r.missing && r.missing.length) {
+        msgs.push(`${cmt} 未填参数：${r.missing.join('、')}`)
+      }
       return pack(
         [`${cmt} 渲染失败`].concat(msgs.length ? msgs : [`${cmt} 未知错误`]).join('\n'),
         { ok: false, errors: r.errors || [], missing: r.missing || [] })
@@ -1255,15 +1258,11 @@ export default {
       this.currentRender = intent
       this.renderedConfig = '渲染中…'
       this.renderSections = []
-      // strict=false：缺失参数渲染成 <<未填:名字>>，便于在预览里看出漏填
-      renderConfig(intent, this.currentTemplate, false).then(r => {
+      renderConfig(intent, this.currentTemplate).then(r => {
         // 期间可能切了别的设备，结果过期就丢掉
         if (this.currentRender !== intent) return
         this.renderedConfig = r.text
         this.renderSections = r.sections
-        if (r.missing && r.missing.length) {
-          this.$message.warning(`有 ${r.missing.length} 个参数未填：${r.missing.join('、')}`)
-        }
       })
     },
 
@@ -1390,11 +1389,11 @@ export default {
     },
 
     downloadAll() {
-      // 导出的是要下发的配置，用 strict 渲染：缺参数就报错，不生成半成品
+      // 导出的是要下发的配置，缺参数就报错，不生成半成品
       const jobs = []
       this.batches.forEach((b, bi) => {
         b.devices.forEach(d => {
-          jobs.push(renderConfig(d, this.currentTemplate, true).then(r => ({
+          jobs.push(renderConfig(d, this.currentTemplate).then(r => ({
             bi: bi, batch: b, text: r.text, ok: r.ok !== false
           })))
         })
