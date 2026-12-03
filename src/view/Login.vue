@@ -87,20 +87,8 @@ export default {
     };
   },
   mounted() {
-    let query = this.$route.query
-    this.authStart()
-
   },
   methods: {
-    authStart(){
-      if(process.env.NODE_ENV == "development1"){
-        const token = "REDACTED_EXPIRED_JWT"
-        const user_info = {"username":"admin", "rid":"system", "subname":"测试管理"}
-        this.$store.dispatch('user/login', {"token": token,"user_info":user_info});
-        this.$router.push({path: "/"})
-      }
-    },
-
     getRouteList(){
       let that = this
       // 添加短暂延迟，确保Cookie已经设置完成
