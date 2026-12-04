@@ -252,6 +252,8 @@ export default {
     // 按指纹分组维度查看配置
     handleViewConfig(group) {
       const first = group.records[0] || {}
+      // 两个弹窗共用「创建为标准规则」，切换入口时清掉另一个的旧数据，避免取到上次看的那份
+      this.detailDialog.record = null
       this.configDialog.config = {
         name: group.acl_name,
         acl_number: first.acl_number || null,
@@ -267,6 +269,7 @@ export default {
 
     // 单台设备维度查看配置
     handleViewDeviceConfig(row) {
+      this.detailDialog.record = null
       this.configDialog.config = {
         name: row.acl_name,
         acl_number: row.acl_number || null,
@@ -339,11 +342,13 @@ export default {
     // ==================== 创建标准规则 ====================
 
     createStandardFromConfig() {
-      // 配置详情弹窗优先，其次是从单条记录详情打开的场景
+      // 两个入口来源不同：配置详情弹窗的对象用 name，设备记录行的字段是 acl_name
       const config = this.configDialog.config
       const record = this.detailDialog.record
       const source = (config && config.name) ? config : record
-      if (!source || !source.name) {
+      // 设备记录行没有 name 字段，统一取 acl_name 兜底
+      const aclName = source && (source.name || source.acl_name)
+      if (!aclName || !source.entries || !source.entries.length) {
         this.$message.error('配置信息不完整')
         return
       }
@@ -354,7 +359,7 @@ export default {
         inputPlaceholder: '请描述该规则的用途和应用场景'
       }).then(({ value }) => {
         const params = {
-          name: source.name,
+          name: aclName,
           acl_number: source.acl_number || null,
           acl_type: source.acl_type,
           acl_kind: source.acl_kind === 'basic' ? 'basic' : 'advanced',
