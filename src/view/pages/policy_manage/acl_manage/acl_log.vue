@@ -108,12 +108,13 @@
       </el-descriptions>
       <el-table v-if="detailDialog.record" :data="detailDialog.record.entries" border size="small" style="width:100%;">
         <el-table-column prop="seq" label="Seq" width="70" align="center" />
-        <el-table-column prop="action" label="动作" width="80" align="center"><template slot-scope="scope"><el-tag :type="scope.row.action==='deny'?'danger':'success'" size="mini">{{ scope.row.action }}</el-tag></template></el-table-column>
-        <el-table-column prop="protocol" label="协议" width="80" align="center" />
-        <el-table-column label="源地址" min-width="150"><template slot-scope="scope">{{ formatAddrSpec(scope.row.src) }}</template></el-table-column>
-        <el-table-column label="目的地址" min-width="150"><template slot-scope="scope">{{ formatAddrSpec(scope.row.dst) }}</template></el-table-column>
-        <el-table-column label="目的端口" width="130"><template slot-scope="scope">{{ formatPortSpec(scope.row.dst_port) }}</template></el-table-column>
+        <el-table-column prop="action" label="动作" width="80" align="center"><template slot-scope="scope"><el-tag :type="actionTagType(scope.row)" size="mini">{{ scope.row.action }}</el-tag></template></el-table-column>
+        <el-table-column prop="protocol" label="协议" width="80" align="center"><template slot-scope="scope">{{ scope.row.protocol || '—' }}</template></el-table-column>
+        <el-table-column label="源地址" min-width="150"><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? '—' : formatAddrSpec(scope.row.src) }}</template></el-table-column>
+        <el-table-column label="目的地址" min-width="150"><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? '—' : formatAddrSpec(scope.row.dst) }}</template></el-table-column>
+        <el-table-column label="目的端口" width="130"><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? '—' : formatPortSpec(scope.row.dst_port) }}</template></el-table-column>
         <el-table-column label="选项" width="100"><template slot-scope="scope">{{ scope.row.options && scope.row.options.log ? 'log' : '' }}</template></el-table-column>
+        <el-table-column label="注释" min-width="160" show-overflow-tooltip><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? (scope.row.remark || '') : '' }}</template></el-table-column>
       </el-table>
       <span slot="footer">
         <el-button type="primary" size="small" @click="createStandardFromConfig">创建为标准规则</el-button>
@@ -147,12 +148,13 @@
         <el-divider content-position="left">配置条目</el-divider>
         <el-table :data="configDialog.config.entries" border size="small" max-height="400" style="width:100%;">
           <el-table-column prop="seq" label="Seq" width="70" align="center" />
-          <el-table-column prop="action" label="动作" width="80" align="center"><template slot-scope="scope"><el-tag :type="scope.row.action==='deny'?'danger':'success'" size="mini">{{ scope.row.action }}</el-tag></template></el-table-column>
-          <el-table-column prop="protocol" label="协议" width="80" align="center" />
-          <el-table-column label="源地址" min-width="150"><template slot-scope="scope">{{ formatAddrSpec(scope.row.src) }}</template></el-table-column>
-          <el-table-column label="目的地址" min-width="150"><template slot-scope="scope">{{ formatAddrSpec(scope.row.dst) }}</template></el-table-column>
-          <el-table-column label="目的端口" width="130"><template slot-scope="scope">{{ formatPortSpec(scope.row.dst_port) }}</template></el-table-column>
+          <el-table-column prop="action" label="动作" width="80" align="center"><template slot-scope="scope"><el-tag :type="actionTagType(scope.row)" size="mini">{{ scope.row.action }}</el-tag></template></el-table-column>
+          <el-table-column prop="protocol" label="协议" width="80" align="center"><template slot-scope="scope">{{ scope.row.protocol || '—' }}</template></el-table-column>
+          <el-table-column label="源地址" min-width="150"><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? '—' : formatAddrSpec(scope.row.src) }}</template></el-table-column>
+          <el-table-column label="目的地址" min-width="150"><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? '—' : formatAddrSpec(scope.row.dst) }}</template></el-table-column>
+          <el-table-column label="目的端口" width="130"><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? '—' : formatPortSpec(scope.row.dst_port) }}</template></el-table-column>
           <el-table-column label="选项" width="100"><template slot-scope="scope">{{ scope.row.options && scope.row.options.log ? 'log' : '' }}</template></el-table-column>
+          <el-table-column label="注释" min-width="160" show-overflow-tooltip><template slot-scope="scope">{{ isRemarkEntry(scope.row) ? (scope.row.remark || '') : '' }}</template></el-table-column>
         </el-table>
 
         <template v-if="configDialog.config.devices && configDialog.config.devices.length > 0">
@@ -178,6 +180,7 @@
 <script>
 import aclApi from '@/api/mapis/acl_interface'
 import policyIssueApi from '@/api/mapis/policy_issue_interface'
+import { isRemarkEntry } from '@/view/pages/policy_manage/utils/spec_format'
 
 export default {
   name: 'AclLog',
@@ -314,6 +317,12 @@ export default {
       const d = new Date(Number(ts) * 1000)
       return d.toLocaleString('zh-CN', { hour12: false })
     },
+    // remark 是注释行，没有协议/地址/端口，用灰色标签与 permit/deny 区分
+    actionTagType(entry) {
+      if (isRemarkEntry(entry)) return 'info'
+      return entry.action === 'deny' ? 'danger' : 'success'
+    },
+    isRemarkEntry,
     formatAddrSpec(spec) {
       if (!spec) return '-'
       if (spec.type === 'any') return 'any'

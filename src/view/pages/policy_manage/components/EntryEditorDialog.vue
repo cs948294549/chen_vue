@@ -19,18 +19,31 @@
               <el-select v-model="draft.action" style="width:100%;">
                 <el-option label="permit" value="permit"></el-option>
                 <el-option label="deny" value="deny"></el-option>
+                <el-option label="remark（注释）" value="remark"></el-option>
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
+          <el-col v-if="!isRemark" :span="8">
             <el-form-item label="协议">
               <el-select v-model="draft.protocol" style="width:100%;">
                 <el-option v-for="p in protocolOptions" :key="p" :label="p" :value="p"></el-option>
               </el-select>
             </el-form-item>
           </el-col>
+          <el-col v-else :span="8">
+            <el-form-item label="注释内容">
+              <el-input v-model="draft.remark" placeholder="如 IP-Group-Monitor_start，可留空" clearable></el-input>
+            </el-form-item>
+          </el-col>
         </el-row>
 
+        <template v-if="isRemark">
+          <div class="option-hint" style="margin-top:4px;">
+            注释行不参与转发匹配，只占一个 seq 位置，用于给下面的规则分组打标记。
+          </div>
+        </template>
+
+        <template v-else>
         <el-divider content-position="left">源</el-divider>
         <el-row :gutter="16">
           <el-col :span="12">
@@ -109,6 +122,7 @@
             <span v-else>仅匹配已建立连接的后续报文</span>
           </div>
         </el-form-item>
+        </template>
       </el-form>
 
       <div class="preview">
@@ -153,9 +167,16 @@ export default {
       const map = { create: "添加规则条目", edit: "编辑规则条目", view: "查看规则条目" }
       return map[this.mode] || "规则条目"
     },
+    // 注释行只占 seq，没有协议/地址/端口，表单其余部分整体隐藏
+    isRemark() {
+      return !!this.draft && this.draft.action === "remark"
+    },
     preview() {
       if (!this.draft) return ""
       const d = this.draft
+      if (d.action === "remark") {
+        return `${d.seq} remark ${(d.remark || "").trim()}`.trim()
+      }
       // 顺序遵循设计文档 1.6.1：seq action protocol <src> [src_port] <dst> [dst_port] [options]
       // 端口紧跟各自地址之后，为 null 时整个位置省略
       const parts = [
@@ -191,7 +212,9 @@ export default {
         src_port: clonePort(src.src_port),
         dst: cloneAddr(src.dst),
         dst_port: clonePort(src.dst_port),
-        options: { ...(src.options || {}) }
+        options: { ...(src.options || {}) },
+        // 裸 remark 行文本为空串，必须保持空串而不是 undefined，否则输入框不受控
+        remark: src.remark || ""
       }
     },
     onAddrTypeChange(spec) {
@@ -205,6 +228,11 @@ export default {
     validate() {
       const e = {}
       const d = this.draft
+      // 注释行只校验 seq，协议/地址/端口全部不适用
+      if (d.action === "remark") {
+        this.errors = e
+        return true
+      }
       ;["src", "dst"].forEach(key => {
         const spec = d[key]
         if (spec.type === "network" && !spec.address) {
@@ -235,8 +263,25 @@ export default {
         this.$message.warning("请完善条目配置")
         return
       }
+      const seq = Number(this.draft.seq) || 10
+      // 注释行没有协议/地址/端口，这些字段写 null 与后端的解析结果一致
+      if (this.draft.action === "remark") {
+        this.$emit("save", {
+          seq,
+          action: "remark",
+          protocol: null,
+          src: null,
+          src_port: null,
+          dst: null,
+          dst_port: null,
+          options: {},
+          remark: (this.draft.remark || "").trim()
+        })
+        this.close()
+        return
+      }
       this.$emit("save", {
-        seq: Number(this.draft.seq) || 10,
+        seq,
         action: this.draft.action,
         protocol: this.draft.protocol,
         src: cleanAddr(this.draft.src),

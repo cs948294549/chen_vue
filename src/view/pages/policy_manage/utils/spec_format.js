@@ -46,6 +46,47 @@ export function blankEntry(seq) {
   }
 }
 
+// 注释行：只占 seq，与后端 AclEntry(action=remark) 的形态一致
+export function blankRemarkEntry(seq) {
+  return {
+    seq: seq || 10,
+    action: "remark",
+    protocol: null,
+    src: null,
+    src_port: null,
+    dst: null,
+    dst_port: null,
+    options: {},
+    remark: ""
+  }
+}
+
+// 注释行：只有 seq 和文本，没有协议/地址/端口（Cisco 块内 remark）
+export function isRemarkEntry(entry) {
+  return !!entry && entry.action === "remark"
+}
+
+// 条目单行文本，与后端 entry_to_text 的渲染保持一致
+export function entryText(entry) {
+  if (!entry) return ""
+  if (isRemarkEntry(entry)) return `${entry.seq} remark ${entry.remark || ""}`.trim()
+  const parts = [
+    entry.seq,
+    entry.action,
+    entry.protocol,
+    addrSpecText(entry.src)
+  ]
+  const srcPort = portSpecText(entry.src_port)
+  if (srcPort) parts.push(srcPort)
+  parts.push(addrSpecText(entry.dst))
+  const dstPort = portSpecText(entry.dst_port)
+  if (dstPort) parts.push(dstPort)
+  Object.keys(entry.options || {}).sort().forEach(k => {
+    if (entry.options[k]) parts.push(k)
+  })
+  return parts.filter(v => v !== "" && v !== null && v !== undefined).join(" ")
+}
+
 // AddressSpec -> 展示文本
 export function addrSpecText(spec) {
   if (!spec) return "any"

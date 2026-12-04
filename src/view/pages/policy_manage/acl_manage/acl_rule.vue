@@ -103,6 +103,7 @@
         <el-form-item label="条目列表">
           <div class="entry-toolbar">
             <el-button v-if="!isView" type="primary" size="mini" icon="el-icon-plus" @click="addEntry">添加条目</el-button>
+            <el-button v-if="!isView" size="mini" icon="el-icon-chat-line-square" @click="addRemarkEntry">添加注释</el-button>
             <span class="entry-count">共 {{ configForm.entries.length }} 条</span>
             <span v-if="danglingEntries.length" class="dangling-warn">
               <i class="el-icon-warning"></i> {{ danglingEntries.length }} 条引用未定义的组
@@ -118,37 +119,47 @@
             </el-table-column>
             <el-table-column label="动作" width="80" align="center">
               <template slot-scope="scope">
-                <el-tag :type="scope.row.action === 'deny' ? 'danger' : 'success'" size="mini">{{ scope.row.action }}</el-tag>
+                <el-tag :type="actionTagType(scope.row)" size="mini">{{ scope.row.action }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="协议" width="70" align="center">
-              <template slot-scope="scope"><span class="mono">{{ scope.row.protocol }}</span></template>
+              <template slot-scope="scope"><span class="mono">{{ cellText(scope.row, scope.row.protocol) }}</span></template>
             </el-table-column>
             <el-table-column label="源地址" min-width="140" show-overflow-tooltip>
               <template slot-scope="scope">
-                <span :class="{ 'group-ref': scope.row.src.type === 'addrgroup' }">{{ addrSpecText(scope.row.src) }}</span>
+                <span v-if="isRemarkEntry(scope.row)" class="muted">—</span>
+                <span v-else :class="{ 'group-ref': scope.row.src.type === 'addrgroup' }">{{ addrSpecText(scope.row.src) }}</span>
               </template>
             </el-table-column>
             <el-table-column label="源端口" width="110" show-overflow-tooltip>
               <template slot-scope="scope">
-                <span v-if="portSpecText(scope.row.src_port)" class="mono">{{ portSpecText(scope.row.src_port) }}</span>
+                <span v-if="isRemarkEntry(scope.row)" class="muted">—</span>
+                <span v-else-if="portSpecText(scope.row.src_port)" class="mono">{{ portSpecText(scope.row.src_port) }}</span>
                 <span v-else class="muted">any</span>
               </template>
             </el-table-column>
             <el-table-column label="目的地址" min-width="140" show-overflow-tooltip>
               <template slot-scope="scope">
-                <span :class="{ 'group-ref': scope.row.dst.type === 'addrgroup' }">{{ addrSpecText(scope.row.dst) }}</span>
+                <span v-if="isRemarkEntry(scope.row)" class="muted">—</span>
+                <span v-else :class="{ 'group-ref': scope.row.dst.type === 'addrgroup' }">{{ addrSpecText(scope.row.dst) }}</span>
               </template>
             </el-table-column>
             <el-table-column label="目的端口" width="110" show-overflow-tooltip>
               <template slot-scope="scope">
-                <span v-if="portSpecText(scope.row.dst_port)" class="mono">{{ portSpecText(scope.row.dst_port) }}</span>
+                <span v-if="isRemarkEntry(scope.row)" class="muted">—</span>
+                <span v-else-if="portSpecText(scope.row.dst_port)" class="mono">{{ portSpecText(scope.row.dst_port) }}</span>
                 <span v-else class="muted">any</span>
               </template>
             </el-table-column>
             <el-table-column label="选项" width="110">
               <template slot-scope="scope">
                 <el-tag v-if="scope.row.options && scope.row.options.established" size="mini" type="warning" effect="plain">established</el-tag>
+                <span v-else class="muted">—</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="注释" min-width="160" show-overflow-tooltip>
+              <template slot-scope="scope">
+                <span v-if="isRemarkEntry(scope.row)">{{ scope.row.remark || '' }}</span>
                 <span v-else class="muted">—</span>
               </template>
             </el-table-column>
@@ -275,7 +286,7 @@
 <script>
 import aclApi from '@/api/mapis/acl_interface'
 import EntryEditorDialog from '@/view/pages/policy_manage/components/EntryEditorDialog.vue'
-import { addrSpecText, portSpecText, blankEntry, formatTimestamp } from '@/view/pages/policy_manage/utils/spec_format'
+import { addrSpecText, portSpecText, blankEntry, blankRemarkEntry, formatTimestamp, isRemarkEntry } from '@/view/pages/policy_manage/utils/spec_format'
 import { exportDeviceListExcel } from '@/view/pages/policy_manage/utils/export_devices'
 import { vendorTagType } from '@/utils/vendor.js'
 
@@ -344,8 +355,20 @@ export default {
   methods: {
     addrSpecText,
     portSpecText,
+    isRemarkEntry,
     formatTime: formatTimestamp,
+    // 动作标签配色：remark 是注释行，用灰色普通标签区别于 permit/deny
+    actionTagType(entry) {
+      if (isRemarkEntry(entry)) return 'info'
+      return entry.action === 'deny' ? 'danger' : 'success'
+    },
+    // remark 行没有协议的字段，单元格显示占位符
+    cellText(entry, value) {
+      return value === null || value === undefined || value === '' ? '—' : value
+    },
     isDangling(entry) {
+      // 注释行不引用任何组
+      if (isRemarkEntry(entry)) return false
       const addr = this.groupNames.addrgroup
       const port = this.groupNames.portgroup
       if (!addr.length && !port.length) return false
@@ -408,6 +431,9 @@ export default {
     },
     addEntry() {
       this.entryDialog = { visible: true, mode: 'create', entry: blankEntry(this.nextSeq()), index: -1 }
+    },
+    addRemarkEntry() {
+      this.entryDialog = { visible: true, mode: 'create', entry: blankRemarkEntry(this.nextSeq()), index: -1 }
     },
     editEntry(index) {
       this.entryDialog = {
