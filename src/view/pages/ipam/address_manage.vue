@@ -105,7 +105,7 @@
                   <i class="el-icon-document" style="color: #C0C4CC; margin-right: 8px; font-size: 16px;"></i>
                   <span style="flex: 1;">
                     <span style="font-weight: 600; color: #C0C4CC;">{{ data.ip }}/{{data.mask}}</span>
-                    <el-tag size="mini" type="info" style="margin-left: 8px;">空闲</el-tag>
+                    <el-tag size="mini" type="warning" style="margin-left: 8px;">未登记</el-tag>
                     <span v-if="data.used_per" style="margin-left: 8px; padding: 2px 6px; background: #F4F4F5; border-radius: 3px; font-size: 11px; color: #C0C4CC;">
                       使用率: {{data.used_per}}
                     </span>
@@ -140,7 +140,7 @@
               <span style="font-size: 18px; font-weight: 600; color: #909399;">
                 {{ click_node_info.ip }}/{{click_node_info.mask}}
               </span>
-              <el-tag size="small" style="margin-left: 12px;" type="info">空闲</el-tag>
+              <el-tag size="small" style="margin-left: 12px;" type="warning">未登记</el-tag>
             </div>
             <div>
               <el-button type="primary" size="small" icon="el-icon-plus" @click="registerGapNode(click_node_info)">登记为正式网段</el-button>
@@ -959,7 +959,7 @@ export default {
   },
 
   computed: {
-    // 真实子网段数量，不包含 is_gap 空闲占位节点
+    // 真实子网段数量，不包含 is_gap 未登记占位节点
     allocated_children_count() {
       const children = this.click_node_info.children || []
       return children.filter(c => !c.is_gap).length
@@ -1079,7 +1079,7 @@ export default {
       return data.ip.indexOf(value) !== -1
     },
 
-    // 把空闲占位网段登记为正式网段：带入新增网段对话框
+    // 把未登记占位网段登记为正式网段：带入新增网段对话框
     registerGapNode(node) {
       this.address_view_option = {
         netaddr: `${node.ip}/${node.mask}`,
@@ -1108,7 +1108,7 @@ export default {
       let that = this
 
       if (node.is_gap) {
-        // 空闲占位节点：不是真实网段记录，不查IP列表
+        // 未登记占位节点：不是真实网段记录，不查IP列表
         return
       }
 
@@ -1668,7 +1668,7 @@ export default {
         startIP = specifiedStartIp
       }
 
-      // 获取已占用的IP段（跳过 is_gap 占位节点，它们代表的是空闲空间）
+      // 获取已占用的IP段（跳过 is_gap 占位节点，它们代表的是未登记空间）
       const occupiedRanges = []
       if (this.click_node_info.children && this.click_node_info.children.length > 0) {
         this.click_node_info.children.forEach(child => {
@@ -1883,7 +1883,7 @@ export default {
     // 处理树节点勾选变化
     handleCheckChange() {
       if (this.$refs.ipTree) {
-        // 文件夹和空闲占位都是虚拟节点，不参与删除/移动
+        // 文件夹和未登记占位都是虚拟节点，不参与删除/移动
         this.selectedNetworks = this.$refs.ipTree.getCheckedNodes().filter(n => !n.is_group && !n.is_gap)
       }
     },
