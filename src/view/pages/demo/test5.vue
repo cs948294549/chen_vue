@@ -310,15 +310,15 @@ export default {
       ],
       layer: 'link',
       starts: [
-        { key: 'shiqiao', text: '石桥' },
-        { key: 'yx2', text: '兴议二期' },
-        { key: 'yx1', text: '兴议一期' },
-        { key: 'binsheng', text: '滨盛', off: true }
+        { key: 'shiqiao', text: '示例站点 C' },
+        { key: 'yx2', text: '示例站点 A2' },
+        { key: 'yx1', text: '示例站点 A1' },
+        { key: 'binsheng', text: '示例站点 B', off: true }
       ],
       start: 'shiqiao',
       ends: [
-        { key: 'yingshi', text: '萤石办公网' },
-        { key: 'huoshan', text: '火山引擎' }
+        { key: 'yingshi', text: '办公网' },
+        { key: 'huoshan', text: '云厂商' }
       ],
       end: 'yingshi',
       modes: ['手排', '自动', '自动，沿用方位'],
@@ -336,14 +336,14 @@ export default {
 
       // 站点区域：普通 / 管理边界外（虚线斜纹）/ 折叠
       sites: [
-        { id: 'hik3', x: 12, y: 6, w: 212, h: 368, title: 'HIK3 测试机房', sub: '2 台' },
+        { id: 'siteTest', x: 12, y: 6, w: 212, h: 368, title: '示例测试机房', sub: '2 台' },
         { id: 'outside', x: 12, y: 390, w: 212, h: 116, stripes: true, dashed: true, title: '边界外' },
-        { id: 'yx12', x: 252, y: 6, w: 600, h: 486, title: '兴议一期、二期', sub: '42 台，11 处连接状态不正常' },
-        { id: 'yx3', x: 876, y: 6, w: 474, h: 384, title: '兴议三期', sub: '82 台，3 处连接状态不正常' },
-        { id: 'shiqiao', x: 760, y: 404, w: 530, h: 150, title: '石桥', sub: '57 台，31 处连接状态不正常' },
-        { id: 'cloud', x: 1374, y: 40, w: 186, h: 64, dashed: true, title: '云专线', sub: '火山、天翼云、阿里…' },
+        { id: 'yx12', x: 252, y: 6, w: 600, h: 486, title: '示例站点 A（一期、二期）', sub: '42 台，11 处连接状态不正常' },
+        { id: 'yx3', x: 876, y: 6, w: 474, h: 384, title: '示例站点 A（三期）', sub: '82 台，3 处连接状态不正常' },
+        { id: 'shiqiao', x: 760, y: 404, w: 530, h: 150, title: '示例站点 C', sub: '57 台，31 处连接状态不正常' },
+        { id: 'cloud', x: 1374, y: 40, w: 186, h: 64, dashed: true, title: '云专线', sub: '云厂商 1、云厂商 2…' },
         {
-          id: 'binsheng', x: 1374, y: 140, w: 186, h: 70, collapsed: true, title: '滨盛', sub: '15 台，已折叠',
+          id: 'binsheng', x: 1374, y: 140, w: 186, h: 70, collapsed: true, title: '示例站点 B', sub: '15 台，已折叠',
           bar: 0.3,
           roles: [
             { name: '交换机', n: 1, kind: 'switch' },
@@ -352,7 +352,7 @@ export default {
           ]
         },
         {
-          id: 'tonglu', x: 1374, y: 240, w: 186, h: 70, collapsed: true, title: '桐庐', sub: '11 台，已折叠',
+          id: 'tonglu', x: 1374, y: 240, w: 186, h: 70, collapsed: true, title: '示例站点 D', sub: '11 台，已折叠',
           bar: 0.25,
           roles: [
             { name: '交换机', n: 4, kind: 'switch' },
@@ -363,37 +363,37 @@ export default {
       ],
 
       devices: [
-        { id: 'hik3Spine', x: 34, y: 88, w: 168, h: 58, title: 'HIK3-Spine', sub: '10.86.1.1', icon: 'switch' },
-        { id: 'fw201', x: 34, y: 206, w: 168, h: 58, title: '201F 防火墙', sub: 'FortiGate，双机', icon: 'fw' },
-        { id: 'yingshi', x: 34, y: 424, w: 168, h: 56, title: '萤石办公网', sub: '经海康 IT', icon: 'fw' },
+        { id: 'exSpine1', x: 34, y: 88, w: 168, h: 58, title: 'Example-Spine1', sub: '192.0.2.11', icon: 'switch' },
+        { id: 'fw201', x: 34, y: 206, w: 168, h: 58, title: 'Example-FW1', sub: '防火墙，双机', icon: 'fw' },
+        { id: 'yingshi', x: 34, y: 424, w: 168, h: 56, title: '办公网', sub: '经 IT 托管', icon: 'fw' },
 
-        { id: 's6352', x: 272, y: 89, w: 168, h: 56, title: '华三 S6352', sub: '10.97.71.245', icon: 'switch' },
-        { id: 'xy1', x: 500, y: 89, w: 180, h: 56, title: 'XY1-C6509', sub: '10.97.70.254', icon: 'switch', bar: 0.22 },
-        { id: 'fwExit', x: 640, y: 30, w: 176, h: 52, title: '出口防火墙', sub: '3240C、天融信', icon: 'fw', count: 4 },
-        { id: 'laojie', x: 282, y: 200, w: 168, h: 56, title: '老接入', sub: 'C3750、C3850', icon: 'switch', count: 16 },
-        { id: 'xy2', x: 500, y: 252, w: 180, h: 56, title: 'XY2-C6509', sub: '10.97.120.254', icon: 'switch' },
-        { id: 'fw1500', x: 290, y: 366, w: 176, h: 56, title: '1500D 防火墙', sub: 'FortiGate，双机', icon: 'fw' },
-        { id: 'ce8861', x: 700, y: 176, w: 152, h: 52, title: 'CE8861 网关', sub: '', icon: 'switch', count: 4, bar: 0.35 },
-        { id: 'fm5855', x: 700, y: 300, w: 152, h: 52, title: 'FM5855 接入', sub: '', icon: 'switch', count: 34, bar: 0.3 },
+        { id: 's6352', x: 272, y: 89, w: 168, h: 56, title: 'Example-SW2', sub: '192.0.2.21', icon: 'switch' },
+        { id: 'xy1', x: 500, y: 89, w: 180, h: 56, title: 'Example-Core1', sub: '192.0.2.31', icon: 'switch', bar: 0.22 },
+        { id: 'fwExit', x: 640, y: 30, w: 176, h: 52, title: 'Example-FW2', sub: '型号 A、型号 B', icon: 'fw', count: 4 },
+        { id: 'laojie', x: 282, y: 200, w: 168, h: 56, title: 'Example-Access1', sub: '交换机，多型号', icon: 'switch', count: 16 },
+        { id: 'xy2', x: 500, y: 252, w: 180, h: 56, title: 'Example-Core2', sub: '192.0.2.32', icon: 'switch' },
+        { id: 'fw1500', x: 290, y: 366, w: 176, h: 56, title: 'Example-FW3', sub: '防火墙，双机', icon: 'fw' },
+        { id: 'ce8861', x: 700, y: 176, w: 152, h: 52, title: 'Example-GW1', sub: '', icon: 'switch', count: 4, bar: 0.35 },
+        { id: 'fm5855', x: 700, y: 300, w: 152, h: 52, title: 'Example-Access2', sub: '', icon: 'switch', count: 34, bar: 0.3 },
 
-        { id: 'ce6855', x: 900, y: 90, w: 190, h: 56, title: 'CE6855 出口汇聚', sub: '10.97.71.252', icon: 'switch' },
-        { id: 'fw3000', x: 1150, y: 36, w: 186, h: 52, title: '3000D 防火墙', sub: 'FortiGate，双机', icon: 'fw' },
-        { id: 'aci', x: 1150, y: 172, w: 186, h: 52, title: 'ACI 三期', sub: 'Spine 6，三个…', icon: 'spine', count: 73 },
-        { id: 'xy3', x: 900, y: 296, w: 190, h: 56, title: 'XY3 DCI_PE', sub: '10.97.71.253', icon: 'switch', bar: 0.2 },
+        { id: 'ce6855', x: 900, y: 90, w: 190, h: 56, title: 'Example-Agg1', sub: '192.0.2.41', icon: 'switch' },
+        { id: 'fw3000', x: 1150, y: 36, w: 186, h: 52, title: 'Example-FW4', sub: '防火墙，双机', icon: 'fw' },
+        { id: 'aci', x: 1150, y: 172, w: 186, h: 52, title: 'Example-Fabric', sub: 'Spine 6，三个…', icon: 'spine', count: 73 },
+        { id: 'xy3', x: 900, y: 296, w: 190, h: 56, title: 'Example-PE1', sub: '192.0.2.51', icon: 'switch', bar: 0.2 },
 
-        { id: 'sq1', x: 880, y: 456, w: 200, h: 56, title: 'SQ1-CE12808S', sub: '10.215.1.254', icon: 'switch', bar: 0.25 },
-        { id: 'sqRest', x: 1110, y: 456, w: 170, h: 56, title: '石桥其余', sub: 'Leaf 28，接入 1…', icon: 'spine', count: 56, bar: 0.3 }
+        { id: 'sq1', x: 880, y: 456, w: 200, h: 56, title: 'Example-Core3', sub: '192.0.2.61', icon: 'switch', bar: 0.25 },
+        { id: 'sqRest', x: 1110, y: 456, w: 170, h: 56, title: 'Example-Leaf1', sub: 'Leaf 28，接入 1…', icon: 'spine', count: 56, bar: 0.3 }
       ],
 
       // pts 是折线点；ticks 给出在「第几段、哪个比例」画几道短横
       links: [
         {
-          id: 'hik3-s6352', rel: ['hik3Spine', 's6352'],
+          id: 'exSpine1-sw2', rel: ['exSpine1', 's6352'],
           pts: [[202, 117], [272, 117]], color: C.wan, width: 3,
           ticks: [{ seg: 0, t: 0.5, n: 2 }], label: '2×10G', labelSide: 'above'
         },
         {
-          id: 'hik3-fw201', rel: ['hik3Spine', 'fw201'],
+          id: 'exSpine1-fw1', rel: ['exSpine1', 'fw201'],
           pts: [[118, 146], [118, 206]], color: C.site, width: 3,
           ticks: [{ seg: 0, t: 0.5, n: 2 }], label: '4×10G', labelSide: 'right'
         },
@@ -450,7 +450,7 @@ export default {
           pts: [[995, 146], [995, 296]], color: C.wan, width: 3.5,
           ticks: [{ seg: 0, t: 0.6, n: 4 }], label: '4×10G', labelSide: 'right'
         },
-        // 主干：XY3 出站点后沿右边走，云专线、滨盛、桐庐三处接入
+        // 主干：脊交换机出站点后沿右边走，云专线、站点 B、站点 D 三处接入
         {
           id: 'xy3-bus', rel: ['xy3', 'cloud'],
           pts: [[1090, 324], [1360, 324], [1360, 72], [1374, 72]], color: C.circuit, width: 3, dash: '7 4',

@@ -364,56 +364,56 @@ export default {
       groups: [
         { id: 'unverified', x: 352, y: 96, w: 300, h: 152, dashed: true, title: '区域未核实' },
         { id: 'area0', x: 316, y: 186, w: 610, h: 500, r: 72, fill: '#e9f2f6', stroke: '#cde0e8', title: '区域 0 骨干', sub: '普通区域，无认证，邻接 23 条全 Full', labelBottom: true },
-        { id: 'area6', x: 955, y: 262, w: 520, h: 250, fill: '#f6f7f9', stroke: '#e2e6ea', title: '区域 6 兴议三期 ACI', sub: '普通区域，无认证，邻接 4 条全 Full', labelBottom: true },
-        { id: 'area4', x: 618, y: 600, w: 300, h: 230, fill: '#f6f7f9', stroke: '#e2e6ea', title: '区域 4 滨盛内部', sub: '邻接 2 条全 Full', labelBottom: true },
+        { id: 'area6', x: 955, y: 262, w: 520, h: 250, fill: '#f6f7f9', stroke: '#e2e6ea', title: '区域 6 示例站点 A2 ACI', sub: '普通区域，无认证，邻接 4 条全 Full', labelBottom: true },
+        { id: 'area4', x: 618, y: 600, w: 300, h: 230, fill: '#f6f7f9', stroke: '#e2e6ea', title: '区域 4 示例站点 B 内部', sub: '邻接 2 条全 Full', labelBottom: true },
         { id: 'isp', x: 909, y: 700, w: 330, h: 130, dashed: true, title: '互联网出口', sub: '和 OSPF 没有互相引入' }
       ],
 
       nodes: [
         {
-          id: 'xy2', x: 440, y: 336, title: 'XY2-C6509',
+          id: 'xy2', x: 440, y: 336, title: 'Example-R1',
           tags: [{ label: 'ASBR', w: 36, kind: 'asbr' }],
-          sub: '兴议二期 核心　RID .1',
+          sub: '示例站点 A1 核心　RID .1',
           flow: { send: 32, sendOut: 12, recv: 26, recvOut: 18 },
           hover: '发：内部 17，外部 15。收：内部 187，外部 426'
         },
         {
-          id: 'sq1', x: 700, y: 336, title: 'SQ1-CE12808S',
+          id: 'sq1', x: 700, y: 336, title: 'Example-R2',
           tags: [{ label: 'ASBR', w: 36, kind: 'asbr' }],
-          sub: '石桥 核心　RID .2',
+          sub: '示例站点 C 核心　RID .2',
           flow: { send: 30, sendOut: 16, recv: 28, recvOut: 24 },
           hover: '发：内部 11，外部 19。收：内部 263，外部 556'
         },
         {
-          id: 'dci', x: 930, y: 336, title: 'DCI_PE',
+          id: 'dci', x: 930, y: 336, title: 'Example-R3',
           tags: [
             { label: 'ABR', w: 30, kind: 'abr' },
             { label: 'ASBR', w: 36, kind: 'asbr' },
             { label: '无默认路由', w: 66, kind: 'warn' }
           ],
-          sub: '兴议三期 12804S，DCI 出口　RID .10',
+          sub: '示例站点 A2 核心，DCI 出口　RID .10',
           pair: 2,
           flow: { send: 24, sendOut: 10, recv: 26, recvOut: 22 },
           hover: '成对 2 台。发：内部 9，外部 10。收：内部 210，外部 122'
         },
         {
-          id: 'binsCore', x: 575, y: 470, title: '滨盛核心 CE12804S',
+          id: 'binsCore', x: 575, y: 470, title: 'Example-R4',
           tags: [{ label: 'ASBR', w: 36, kind: 'asbr' }],
-          sub: '滨盛 核心　RID .4',
+          sub: '示例站点 B 核心　RID .4',
           flow: { send: 18, sendOut: 4, recv: 20, recvOut: 8 },
           hover: '发：内部 3，外部 6。收：内部 24，外部 9'
         },
         {
-          id: 'spine', x: 700, y: 760, title: '滨盛 Spine/BL',
+          id: 'spine', x: 700, y: 760, title: 'Example-R5',
           tags: [],
-          sub: '身份推断　RID 10.219.254.254',
+          sub: '身份推断　RID 192.0.2.254',
           flow: { send: null, recv: null },
           hover: '发：未采。收：未采'
         },
         {
           id: 'leaf1', x: 1175, y: 305, title: 'ACI 边界叶子',
           tags: [{ label: 'ASBR', w: 36, kind: 'asbr' }],
-          sub: '兴议三期，节点 821、822　RID .7 / .8',
+          sub: '示例站点 A2，节点 821、822　RID .7 / .8',
           pair: 2,
           flow: { send: 20, sendOut: 2, recv: 24, recvOut: 14 },
           hover: '成对 2 台。发：内部 4，外部 1。收：内部 0，外部 122'
@@ -427,7 +427,7 @@ export default {
           hover: '推断成对。发：未采。收：推断内部 0，外部 122'
         },
         {
-          id: 'ce6855', x: 1120, y: 768, title: 'CE6855',
+          id: 'ce6855', x: 1120, y: 768, title: 'Example-Exit1',
           tags: [], sub: '不运行 OSPF（只跑 EBGP）', square: true
         }
       ],
@@ -441,17 +441,17 @@ export default {
         },
         {
           id: 'binsIn', x: 96, y: 440, w: 210, h: 60,
-          title: '滨盛核心引入', sub: '来源未核实 6 条，引入 6 条', bar: 1, color: P.unverified,
+          title: '示例站点 B 核心引入', sub: '来源未核实 6 条，引入 6 条', bar: 1, color: P.unverified,
           policy: 'unread', rel: ['binsIn', 'binsCore']
         },
         {
           id: 'staticBridge', x: 750, y: 126, w: 172, h: 62,
-          title: '石桥静态路由', sub: '静态 37 条，引入 26 条', bar: 0.7, color: P.static,
+          title: '示例站点 C 静态路由', sub: '静态 37 条，引入 26 条', bar: 0.7, color: P.static,
           policy: 'verified', rel: ['staticBridge', 'xy2']
         },
         {
           id: 'volcano', x: 971, y: 176, w: 162, h: 62,
-          title: '火山引擎', sub: '静态 21 条，引入 15 条', bar: 0.71, color: P.static,
+          title: '云厂商接入', sub: '静态 21 条，引入 15 条', bar: 0.71, color: P.static,
           policy: 'read', rel: ['volcano', 'dci']
         },
         {
@@ -461,7 +461,7 @@ export default {
         },
         {
           id: 'binsStatic', x: 423, y: 768, w: 172, h: 60,
-          title: '滨盛静态路由', sub: '静态 23 条，引入 21 条', bar: 0.91, color: P.static,
+          title: '示例站点 B 静态路由', sub: '静态 23 条，引入 21 条', bar: 0.91, color: P.static,
           policy: 'verified', rel: ['binsStatic', 'spine']
         },
         {
@@ -494,25 +494,25 @@ export default {
       // 体检角标：编号对应图下面的清单（4.7、第 6 节）；分"要注意"和"数据缺口"两类
       badges: [
         { n: 1, x: 1000, y: 300, kind: 'gap', text: '数据缺口：DCI_PE 侧 BFD 未开' },
-        { n: 2, x: 498, y: 318, kind: 'note', text: '要注意：XY2 与 SQ1 之间只见一条邻接' },
-        { n: 3, x: 766, y: 112, kind: 'note', text: '要注意：石桥静态引入 37 条里只进了 26 条' },
+        { n: 2, x: 498, y: 318, kind: 'note', text: '要注意：R1 与 R2 之间只见一条邻接' },
+        { n: 3, x: 766, y: 112, kind: 'note', text: '要注意：站点 C 静态引入 37 条里只进了 26 条' },
         { n: 4, x: 892, y: 318, kind: 'note', text: '要注意：DCI_PE 没有默认路由' },
         { n: 5, x: 70, y: 318, kind: 'gap', text: '数据缺口：办公和企业网只读到策略名' },
         { n: 6, x: 1062, y: 466, kind: 'gap', text: '数据缺口：811、812 的身份是推断' },
-        { n: 7, x: 552, y: 452, kind: 'note', text: '要注意：滨盛核心 50 的代价只有一条路' },
-        { n: 8, x: 372, y: 150, kind: 'gap', text: '数据缺口：兴议网关的邻居表未采' }
+        { n: 7, x: 552, y: 452, kind: 'note', text: '要注意：站点 B 核心 50 的代价只有一条路' },
+        { n: 8, x: 372, y: 150, kind: 'gap', text: '数据缺口：示例网关的邻居表未采' }
       ],
 
       // 图下面的清单，点一项定位到对象
       findings: [
         { n: 4, kind: 'note', title: 'DCI_PE 没有默认路由', detail: '这台上看不到 0.0.0.0/0，出口往上看会断', target: 'dci' },
-        { n: 3, kind: 'note', title: '石桥静态 37 条只进了 26 条', detail: '11 条没被引入，策略命中的是哪些没读到', target: 'staticBridge' },
-        { n: 2, kind: 'note', title: 'XY2 与 SQ1 只见一条邻接', detail: '两台核心之间单条，没有并行', target: 'xy2' },
-        { n: 7, kind: 'note', title: '滨盛核心到上游只有 50 一条路', detail: '没有备份，断了就绕远', target: 'binsCore' },
-        { n: 1, kind: 'gap', title: 'BFD 未开', detail: 'SQ1 与 DCI_PE 之间的邻接没配 BFD', target: 'sq1' },
+        { n: 3, kind: 'note', title: '站点 C 静态 37 条只进了 26 条', detail: '11 条没被引入，策略命中的是哪些没读到', target: 'staticBridge' },
+        { n: 2, kind: 'note', title: 'R1 与 R2 只见一条邻接', detail: '两台核心之间单条，没有并行', target: 'xy2' },
+        { n: 7, kind: 'note', title: '站点 B 核心到上游只有 50 一条路', detail: '没有备份，断了就绕远', target: 'binsCore' },
+        { n: 1, kind: 'gap', title: 'BFD 未开', detail: 'R2 与 R3 之间的邻接没配 BFD', target: 'sq1' },
         { n: 5, kind: 'gap', title: '办公和企业网只读到策略名', detail: '引入 263 条，但没有读到策略节点和命中', target: 'office' },
         { n: 6, kind: 'gap', title: 'ACI 边界叶子身份是推断', detail: 'RID .5 / .6 对应的 811、812 没有设备名核对', target: 'leaf2' },
-        { n: 8, kind: 'gap', title: '兴议网关邻居表未采', detail: '区域未核实，接口已留', target: 'xy2' }
+        { n: 8, kind: 'gap', title: '示例网关邻居表未采', detail: '区域未核实，接口已留', target: 'xy2' }
       ],
 
       stats: [
