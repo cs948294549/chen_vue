@@ -332,7 +332,7 @@
         </div>
 
         <!-- 路径与路由图（物理专线） -->
-        <div v-if="detail_row.line_type === 1" class="section">
+        <div v-if="detail_row.line_path || detail_row.route_map" class="section">
           <div class="section-header">
             <div class="section-title"><i class="el-icon-map-location"></i>路径与路由图</div>
           </div>
@@ -348,6 +348,7 @@
       :visible.sync="form_visible"
       width="900px"
       top="5vh"
+      :close-on-click-modal="false"
       :before-close="handleFormClose">
       <el-form ref="lineForm" :model="form" :rules="form_rules" size="small" label-width="110px">
         <div class="form-section-title">基本信息</div>
@@ -376,7 +377,7 @@
           <el-form-item label="成本(元/月)">
             <el-input-number v-model="form.cost" :min="0" :precision="2" :controls="false" style="width: 100%"></el-input-number>
           </el-form-item>
-          <el-form-item v-if="form.line_type === 1" label="距离">
+          <el-form-item label="距离">
             <el-input v-model="form.distance" placeholder="如 3.5km / 约 800 米" maxlength="64"></el-input>
           </el-form-item>
         </div>
@@ -400,8 +401,11 @@
           <ImageUploader v-model="form.a_images"></ImageUploader>
         </el-form-item>
 
-        <template v-if="form.line_type === 1">
-          <div class="form-section-title">Z 端</div>
+        <div class="form-section-title with-toggle">
+          <span>Z 端</span>
+          <el-checkbox :value="form.has_z_end === 1" @change="toggleFormZEnd">含 Z 端</el-checkbox>
+        </div>
+        <template v-if="form.has_z_end === 1">
           <div class="form-grid">
             <el-form-item label="位置">
               <el-input v-model="form.z_end" placeholder="机房-机柜-设备-端口"></el-input>
@@ -416,8 +420,13 @@
           <el-form-item label="Z 端图片">
             <ImageUploader v-model="form.z_images"></ImageUploader>
           </el-form-item>
+        </template>
 
-          <div class="form-section-title">路径与路由图</div>
+        <div class="form-section-title with-toggle">
+          <span>路径与路由图</span>
+          <el-checkbox :value="form.has_path === 1" @change="toggleFormPath">含路径信息</el-checkbox>
+        </div>
+        <template v-if="form.has_path === 1">
           <el-form-item label="路径">
             <el-input v-model="form.line_path" type="textarea" :rows="3" placeholder="途经光交、管道、机房等"></el-input>
           </el-form-item>
@@ -650,11 +659,13 @@
   const IF_OPER_STATUS_OID = "1.3.6.1.2.1.2.2.1.8"
   const IF_OPER_TEXT = {1: "UP", 2: "DOWN", 3: "TESTING", 4: "UNKNOWN", 5: "DORMANT", 6: "NOTPRESENT", 7: "LOWERLAYERDOWN"}
 
-  // line_type: 1=IDC自有物理专线 2=云专线 3=企业带宽专线
+  // line_type: 1=IDC自有物理专线 2=云专线 3=企业带宽专线 4=IDC专线 5=家庭宽带
   const LINE_TYPES = [
     {value: 1, label: "IDC自有物理专线", short: "物理专线", tag: "primary"},
     {value: 2, label: "云专线", short: "云专线", tag: "success"},
-    {value: 3, label: "企业带宽专线", short: "带宽专线", tag: "warning"}
+    {value: 3, label: "企业带宽专线", short: "带宽专线", tag: "warning"},
+    {value: 4, label: "IDC专线", short: "IDC专线", tag: "danger"},
+    {value: 5, label: "家庭宽带", short: "家庭宽带", tag: "info"}
   ]
 
   function lineTypeOf(value) {
@@ -761,10 +772,12 @@
           a_odf: "",
           a_patch_cable: "",
           a_images: [],
+          has_z_end: 0,
           z_end: "",
           z_odf: "",
           z_patch_cable: "",
           z_images: [],
+          has_path: 0,
           line_path: "",
           distance: "",
           route_map: "",
@@ -1111,6 +1124,9 @@
           if (!form.links.length) {
             form.links = [that.makeEmptyLink()]
           }
+          // 按已有数据推导 Z 端/路径勾选状态
+          form.has_z_end = (form.z_end || form.z_odf || form.z_patch_cable || (form.z_images || []).length) ? 1 : 0
+          form.has_path = (form.line_path || form.route_map) ? 1 : 0
           that.form = form
           that.form_title = "编辑专线"
           that.form_visible = true
@@ -1240,6 +1256,24 @@
         }
       },
 
+      toggleFormZEnd(checked) {
+        this.form.has_z_end = checked ? 1 : 0
+        if (!checked) {
+          this.form.z_end = ""
+          this.form.z_odf = ""
+          this.form.z_patch_cable = ""
+          this.form.z_images = []
+        }
+      },
+
+      toggleFormPath(checked) {
+        this.form.has_path = checked ? 1 : 0
+        if (!checked) {
+          this.form.line_path = ""
+          this.form.route_map = ""
+        }
+      },
+
       handleFormClose() {
         this.form_visible = false
       },
@@ -1266,13 +1300,14 @@
           if (!valid) {
             return
           }
-          if (that.form.line_type !== 1) {
+          if (that.form.has_z_end !== 1) {
             that.form.z_end = ""
             that.form.z_odf = ""
             that.form.z_patch_cable = ""
             that.form.z_images = []
+          }
+          if (that.form.has_path !== 1) {
             that.form.line_path = ""
-            that.form.distance = ""
             that.form.route_map = ""
           }
           const err = that.validateLinks()
@@ -1783,6 +1818,15 @@
 }
 .form-section-title:first-child {
   margin-top: 0;
+}
+.form-section-title.with-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 4px;
+}
+.form-section-title.with-toggle .el-checkbox {
+  font-weight: normal;
 }
 .form-grid {
   display: grid;
