@@ -1369,6 +1369,7 @@ export default {
 
 .info-section {
   flex: 1;
+  min-width: 0;
   background: #fff;
   border-radius: 4px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -1444,10 +1445,12 @@ export default {
 
 .descrip-content {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   line-height: 1.8;
   font-size: 13px;
   color: #606266;
-  overflow-y: auto;
+  overflow: auto;
   flex: 1;
   min-height: 0;
   padding-right: 8px;

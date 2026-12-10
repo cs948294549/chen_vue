@@ -113,6 +113,56 @@
                 改完配置后点「重新扫描参数」同步该厂商的参数清单。
               </template>
             </el-alert>
+
+            <!-- 可用的过滤器与测试：与后端 function_poap/jinja_filters.py 同步 -->
+            <div class="filter-help">
+              <div class="filter-help-head">
+                <span class="fh-title"><i class="el-icon-collection-tag"></i> 可用过滤器与测试</span>
+                <span class="fh-tip">
+                  参数值只做格式转换，写法 <code v-pre>{{ 参数名 | 过滤器 }}</code>；
+                  白名单之外的名字保存时会被后端拒绝
+                </span>
+              </div>
+
+              <div class="fg">
+                <span class="fg-label">地址换算</span>
+                <span class="fg-chips">
+                  <el-tooltip v-for="f in CUSTOM_FILTERS" :key="f.name"
+                              :content="`${f.name}：${f.desc}`" placement="top">
+                    <code class="fk fk-accent">{{ f.name }}</code>
+                  </el-tooltip>
+                </span>
+              </div>
+              <div class="fg-note">
+                例：<code v-pre>{{ mgmt_ip | dotted }}</code> → 10.16.250.13 255.255.254.0；
+                <code v-pre>{{ mgmt_net | wildcard }}</code> → 0.0.1.255
+              </div>
+
+              <div class="fg">
+                <span class="fg-label">内置过滤器</span>
+                <span class="fg-chips">
+                  <el-tooltip v-for="f in BUILTIN_FILTERS" :key="f.name"
+                              :content="`${f.name}：${f.desc}`" placement="top">
+                    <code class="fk">{{ f.name }}</code>
+                  </el-tooltip>
+                </span>
+              </div>
+
+              <div class="fg">
+                <span class="fg-label">测试</span>
+                <span class="fg-chips">
+                  <el-tooltip v-for="t in JINJA_TESTS" :key="t.name"
+                              :content="`${t.name}：${t.desc}`" placement="top">
+                    <code class="fk fk-test">{{ t.name }}</code>
+                  </el-tooltip>
+                </span>
+              </div>
+              <div class="fg-note">
+                测试只用于条件判断，不写在取值里：<code v-pre>{% if tacacs_host is defined %}</code>、
+                <code v-pre>{% if ports | length %}</code>
+              </div>
+            </div>
+
             <div class="cfg-toolbar">
               <span class="cfg-toolbar-tip">厂商配置</span>
               <el-button size="mini" type="primary" icon="el-icon-plus" @click="addVendor">新增厂商</el-button>
@@ -319,6 +369,48 @@ import { vendorTagType } from '@/utils/vendor.js'
 import poapApi from '@/api/mapis/poap_interface.js'
 import archTemplateApi from '@/api/mapis/arch_template_interface.js'
 import { PARAM_TYPES, PARAM_SCOPES, COLUMN_TYPES } from './utils/params'
+
+// ---------- 模板可用的过滤器与测试 ----------
+// 与后端 function_poap/jinja_filters.py 一一对应：
+//   自定义过滤器 CUSTOM_FILTERS、内置过滤器 ALLOWED_BUILTIN_FILTERS、测试 ALLOWED_TESTS
+// 后端未登记的名字在保存校验阶段会被拒绝，新增过滤器需要两边同时改。
+const CUSTOM_FILTERS = [
+  { name: 'ip_only', desc: '10.0.0.1/30 → 10.0.0.1，无掩码时原样返回' },
+  { name: 'prefix_len', desc: '10.0.0.1/30 → 30，掩码长度' },
+  { name: 'netmask', desc: '10.0.0.1/30 → 255.255.255.252' },
+  { name: 'wildcard', desc: '10.0.0.0/24 → 0.0.0.255，Cisco ACL 反掩码' },
+  { name: 'network', desc: '10.0.0.1/30 → 10.0.0.0，网络地址' },
+  { name: 'dotted', desc: '10.0.0.1/30 → 10.0.0.1 255.255.255.252，H3C/华为点分写法' }
+]
+
+const BUILTIN_FILTERS = [
+  { name: 'default', desc: "值缺失时取默认值：{{ x | default('') }}" },
+  { name: 'join', desc: "列表拼成字符串：{{ ports | join(',') }}" },
+  { name: 'length', desc: '列表或字符串长度，常配合 if 判断' },
+  { name: 'count', desc: '同 length' },
+  { name: 'lower', desc: '转小写' },
+  { name: 'upper', desc: '转大写' },
+  { name: 'trim', desc: '去掉首尾空白' },
+  { name: 'replace', desc: "字符串替换：{{ s | replace('-', '_') }}" },
+  { name: 'int', desc: '转整数' },
+  { name: 'string', desc: '转字符串' },
+  { name: 'first', desc: '取列表第一个元素' },
+  { name: 'last', desc: '取列表最后一个元素' }
+]
+
+const JINJA_TESTS = [
+  { name: 'defined', desc: '变量已定义' },
+  { name: 'undefined', desc: '变量未定义' },
+  { name: 'none', desc: '值为 None' },
+  { name: 'equalto / eq', desc: '等于某值' },
+  { name: 'ne', desc: '不等于某值' },
+  { name: 'in', desc: '属于集合或子串' },
+  { name: 'number', desc: '是数字' },
+  { name: 'string', desc: '是字符串' },
+  { name: 'sameas', desc: '是同一个对象，常用于 True / False' },
+  { name: 'even', desc: '偶数，循环序号判断用' },
+  { name: 'odd', desc: '奇数，奇偶交替配置用' }
+]
 
 // ---------- 后端响应体解包 ----------
 function unwrap(res) {
@@ -587,6 +679,9 @@ export default {
     PARAM_TYPES() { return PARAM_TYPES },
     PARAM_SCOPES() { return PARAM_SCOPES },
     COLUMN_TYPES() { return COLUMN_TYPES },
+    CUSTOM_FILTERS() { return CUSTOM_FILTERS },
+    BUILTIN_FILTERS() { return BUILTIN_FILTERS },
+    JINJA_TESTS() { return JINJA_TESTS },
 
     filteredTemplates() {
       const start = (this.currentPage - 1) * this.pageSize
@@ -937,6 +1032,29 @@ export default {
 .cfg-toolbar-tip { font-size: 13px; color: #606266; font-weight: 600; }
 
 .muted { color: #c0c4cc; }
+
+/* 可用过滤器与测试 */
+.filter-help {
+  border: 1px solid #ebeef5; border-radius: 4px; background: #fafbfc;
+  padding: 10px 12px 6px; margin-bottom: 12px;
+}
+.filter-help-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;
+}
+.fh-title { font-size: 12px; font-weight: 600; color: #606266; }
+.fh-tip { font-size: 12px; color: #909399; }
+.fg { display: flex; align-items: baseline; gap: 10px; margin: 4px 0; }
+.fg-label { flex: none; width: 84px; font-size: 12px; color: #909399; }
+.fg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fk {
+  font-family: Menlo, Consolas, monospace; font-size: 12px; cursor: default;
+  line-height: 20px; padding: 0 6px; border-radius: 3px;
+  background: #f0f2f5; color: #606266; border: 1px solid #e4e7ed;
+}
+.fk-accent { color: #409eff; }
+.fk-test { color: #67c23a; }
+.fg-note { font-size: 11px; color: #909399; margin: 4px 0 6px 94px; line-height: 1.7; }
+.fg-note code { font-family: Menlo, Consolas, monospace; color: #606266; }
 
 .pkey { font-family: Menlo, Consolas, monospace; font-size: 12px; color: #409eff; }
 

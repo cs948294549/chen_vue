@@ -447,6 +447,53 @@
         <el-button size="small" type="primary" @click="handleSubmitCreateRecord">确定</el-button>
       </span>
     </el-dialog>
+
+    <!-- 批量创建工单对话框 -->
+    <el-dialog
+      title="批量创建工单"
+      :visible.sync="batchTicketDialogVisible"
+      width="640px"
+      append-to-body>
+
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 15px;">
+        <div slot="default">
+          已选择 {{ selectedRecords.length }} 条待处理记录，将合并为一个工单
+        </div>
+      </el-alert>
+
+      <el-form :model="batchTicketForm" label-width="80px">
+        <el-form-item label="标题">
+          <el-input
+            v-model="batchTicketForm.title"
+            maxlength="60"
+            show-word-limit
+            placeholder="例如：ACL 配置变更-生产环境"
+            clearable>
+          </el-input>
+          <div class="form-tip">简短标题，留空则自动生成</div>
+        </el-form-item>
+
+        <el-form-item label="描述">
+          <el-input
+            v-model="batchTicketForm.description"
+            type="textarea"
+            :rows="10"
+            maxlength="2000"
+            show-word-limit
+            placeholder="可填写变更目的、影响范围、注意事项等，留空则自动生成">
+          </el-input>
+        </el-form-item>
+      </el-form>
+
+      <span slot="footer" class="dialog-footer">
+        <el-button size="small" @click="batchTicketDialogVisible = false">取消</el-button>
+        <el-button size="small" type="primary" @click="handleSubmitBatchTickets">确定</el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
@@ -513,6 +560,12 @@ export default {
       },
       // 新建对话框里的标准规则选项
       createStandardOptions: [],
+
+      batchTicketDialogVisible: false,
+      batchTicketForm: {
+        title: '',
+        description: ''
+      },
 
       deviceOptions: [],
       deviceLoading: false
@@ -767,25 +820,26 @@ export default {
         return
       }
 
-      this.$prompt('请输入工单标题（可选，留空则自动生成）', '批量创建工单', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        inputPlaceholder: '例如：ACL 配置变更-生产环境',
-        // 用 textarea 输入框，Element UI 只有单行输入框才会回车直接提交，
-        // 避免输入法选词时回车误触发提交
-        inputType: 'textarea',
-        inputValidator: () => true
-      }).then(({ value }) => {
-        const params = {
-          issue_ids: this.selectedRecords.map(r => r.id)
-        }
-        // textarea 里回车会换行，拼标题时去掉换行
-        const title = (value || '').replace(/\s+/g, ' ').trim()
-        if (title) {
-          params.title = title
-        }
-        this.submitChangeOrder(params)
-      }).catch(() => {})
+      this.batchTicketForm = { title: '', description: '' }
+      this.batchTicketDialogVisible = true
+    },
+
+    handleSubmitBatchTickets() {
+      const params = {
+        issue_ids: this.selectedRecords.map(r => r.id)
+      }
+      // 标题只取第一行有效内容，换行拼成空格
+      const title = (this.batchTicketForm.title || '').replace(/\s+/g, ' ').trim()
+      if (title) {
+        params.title = title
+      }
+      const description = (this.batchTicketForm.description || '').trim()
+      if (description) {
+        params.descrip = description
+      }
+
+      this.batchTicketDialogVisible = false
+      this.submitChangeOrder(params)
     },
 
     handleCreateTicketSingle(row) {
@@ -1053,6 +1107,13 @@ export default {
   font-family: 'Courier New', monospace;
   color: #409EFF;
   font-weight: 500;
+}
+
+.form-tip {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.5;
+  margin-top: 4px;
 }
 
 .detail-container {
