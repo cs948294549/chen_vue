@@ -444,7 +444,13 @@ export default {
       }
     },
     removeEntry(index) {
-      this.configForm.entries.splice(index, 1)
+      this.$confirm('确定删除该规则条目？保存规则后生效', '提示', {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消'
+      }).then(() => {
+        this.configForm.entries.splice(index, 1)
+      }).catch(() => {})
     },
     saveEntry(entry) {
       const list = this.configForm.entries

@@ -181,19 +181,29 @@
 
                 <div class="device-card-body">
                   <div class="cmd-block">
-                    <div class="cmd-label">
+                    <div
+                      :class="['cmd-label', { 'is-expanded': isCmdExpanded(device, 'exec') }]"
+                      @click="toggleCmd(device, 'exec')">
                       <i class="el-icon-video-play"></i>
                       执行命令
+                      <i :class="['cmd-arrow', 'el-icon-arrow-right', { 'is-expanded': isCmdExpanded(device, 'exec') }]"></i>
                     </div>
-                    <pre class="cmd-text">{{ device.cmd_exec || '暂无执行命令' }}</pre>
+                    <el-collapse-transition>
+                      <pre v-show="isCmdExpanded(device, 'exec')" class="cmd-text">{{ device.cmd_exec || '暂无执行命令' }}</pre>
+                    </el-collapse-transition>
                   </div>
 
                   <div class="cmd-block">
-                    <div class="cmd-label">
+                    <div
+                      :class="['cmd-label', { 'is-expanded': isCmdExpanded(device, 'roll') }]"
+                      @click="toggleCmd(device, 'roll')">
                       <i class="el-icon-refresh-left"></i>
                       回滚命令
+                      <i :class="['cmd-arrow', 'el-icon-arrow-right', { 'is-expanded': isCmdExpanded(device, 'roll') }]"></i>
                     </div>
-                    <pre class="cmd-text">{{ device.cmd_roll || '暂无回滚命令' }}</pre>
+                    <el-collapse-transition>
+                      <pre v-show="isCmdExpanded(device, 'roll')" class="cmd-text">{{ device.cmd_roll || '暂无回滚命令' }}</pre>
+                    </el-collapse-transition>
                   </div>
 
                   <div class="cmd-block" v-if="device.result">
@@ -456,6 +466,9 @@ export default {
       // 批次折叠状态，key为批次号，true表示已折叠
       collapsedBatches: {},
 
+      // 设备命令展开状态，key为 `pid:exec` / `pid:roll`，缺省即折叠
+      expandedCmds: {},
+
       // 配置对比对话框
       configDiffDialogVisible: false,
       loadingConfigDiff: false,
@@ -603,6 +616,16 @@ export default {
     // 切换批次展开/折叠
     toggleBatch(batch) {
       this.$set(this.collapsedBatches, batch, !this.collapsedBatches[batch])
+    },
+
+    // 设备命令块是否展开（type: exec / roll），默认折叠
+    isCmdExpanded(device, type) {
+      return !!this.expandedCmds[`${device.pid || device.ip}:${type}`]
+    },
+
+    toggleCmd(device, type) {
+      const key = `${device.pid || device.ip}:${type}`
+      this.$set(this.expandedCmds, key, !this.expandedCmds[key])
     },
 
     // 是否可以回滚设备（单台设备）
@@ -1735,10 +1758,25 @@ export default {
   font-size: 13px;
   font-weight: 600;
   color: #606266;
-  margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cmd-label.is-expanded {
+  margin-bottom: 10px;
+}
+
+.cmd-arrow {
+  margin-left: auto;
+  color: #909399;
+  transition: transform 0.3s;
+}
+
+.cmd-arrow.is-expanded {
+  transform: rotate(90deg);
 }
 
 .cmd-text {

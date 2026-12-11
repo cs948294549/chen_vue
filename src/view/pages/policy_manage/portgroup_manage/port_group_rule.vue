@@ -720,7 +720,13 @@ export default {
     },
 
     handleDeleteEntry(index) {
-      this.ruleForm.entries.splice(index, 1)
+      this.$confirm('确定删除该规则条目？保存规则后生效', '提示', {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消'
+      }).then(() => {
+        this.ruleForm.entries.splice(index, 1)
+      }).catch(() => {})
     },
 
     // range 恒定两个值，切成单值时只保留第一个输入

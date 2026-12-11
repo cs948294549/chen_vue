@@ -21,9 +21,6 @@ export default {
   },
 
   // 更新问题记录状态
-  updateIssueStatus(data, params) {
-    return axios.post("/policy/issues/update_status", data, params)
-  },
 
   // 批量更新问题记录状态
   batchUpdateIssueStatus(data, params) {

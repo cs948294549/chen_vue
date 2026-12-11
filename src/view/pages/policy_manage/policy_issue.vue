@@ -893,7 +893,7 @@ export default {
         cancelButtonText: '取消',
         type: 'warning'
       }).then(() => {
-        policyIssueApi.updateIssueStatus({ id: row.id, status }).then(response => {
+        policyIssueApi.batchUpdateIssueStatus({ ids: [row.id], status }).then(response => {
           const res = response.data
           if (res.code === 0) {
             this.$message.success('状态已更新')

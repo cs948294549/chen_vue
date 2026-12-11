@@ -967,7 +967,13 @@ export default {
     },
 
     handleDeleteEntry(index) {
-      this.ruleForm.entries.splice(index, 1)
+      this.$confirm('确定删除该规则条目？保存规则后生效', '提示', {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消'
+      }).then(() => {
+        this.ruleForm.entries.splice(index, 1)
+      }).catch(() => {})
     },
 
     // ==================== 工具方法 ====================
