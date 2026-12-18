@@ -508,6 +508,21 @@ const PEER_RULES = [
     layer_no: 6, layer_name: '接入层', sort: 11,
     name_tpl: 'access', sub_tpl: 'AS{key} · 待回收'
   },
+ {
+    priority: 110, matchAsn: '^4200070106$', dedupe: 'asn', domain_key: 'dc07',
+    layer_no: 2, sort: 10,
+    name_tpl: 'FW', sub_tpl: 'AS{key} · 防火墙'
+  },
+  {
+    priority: 115,
+    matchOspfNet: [
+      "10.39.0.0/30", "10.39.0.8/30", "10.39.0.16/30", "10.39.0.24/30","10.39.0.4/30","10.39.0.12/30","10.39.0.20/30","10.39.0.28/30"
+    ],
+    dedupe: 'rule',
+    domain_key: 'dc07',
+    layer_no: 2, sort: 10,
+    name_tpl: 'lvs', sub_tpl: 'OSPF · lvs'
+  },
 
 
   {
@@ -586,6 +601,7 @@ function expandTpl (tpl, domain, key) {
 // 未识别对端 → 外部节点描述 { key, domain, layer_no, sort, name, sub, asn }
 function resolvePeerSpec (domain, asn, addr) {
   for (const rule of PEER_RULES) {
+    if (rule.matchOspfNet !== undefined) continue  // ospf 专用规则不走 bgp 路径
     if (rule.matchAsn !== undefined) {
       if (asn == null) continue
       if (!new RegExp(rule.matchAsn).test(String(asn))) continue
@@ -594,12 +610,40 @@ function resolvePeerSpec (domain, asn, addr) {
       if (!addr) continue
       if (!new RegExp(rule.matchIp).test(addr)) continue
     }
-    return buildPeerSpec(rule, domain, asn, addr)
+    return buildPeerSpec(rule, domain, asn, addr, null)
   }
-  return buildPeerSpec(null, domain, asn, addr)
+  return buildPeerSpec(null, domain, asn, addr, null)
 }
 
-function buildPeerSpec (rule, domain, asn, addr) {
+// OSPF 对端虚拟节点：按 net_addr / area 匹配 PEER_RULES
+// 一个 OSPF 节点会有多条 net_addr，每条都可能触发规则匹配
+// 规则中 dedupe 控制一个对端用哪个字段作为节点 key：
+//   'rule'   → 同一条规则共用一个节点（整个 area 段汇聚成一个对端）
+//   'area'   → 按 area 各建一个节点
+//   'net'    → 按 net_addr 各建一个节点（默认）
+function resolveOspfPeerSpec (domain, netAddr, area) {
+  for (const rule of PEER_RULES) {
+    if (rule.matchOspfNet === undefined && rule.matchArea === undefined) continue
+    if (rule.matchOspfNet !== undefined) {
+      if (!netAddr) continue
+      const nets = Array.isArray(rule.matchOspfNet) ? rule.matchOspfNet : [rule.matchOspfNet]
+      if (!nets.includes(netAddr)) continue
+    }
+    if (rule.matchArea !== undefined) {
+      if (area == null || !new RegExp(rule.matchArea).test(String(area))) continue
+    }
+    // dedupe 决定 key
+    const dedupe = rule.dedupe || 'rule'
+    let keyVal
+    if (dedupe === 'rule') keyVal = rule.name_tpl || rule.matchOspfNet || rule.matchArea || 'ospf-peer'
+    else if (dedupe === 'area') keyVal = `area-${area != null ? area : 'unknown'}`
+    else keyVal = netAddr  // 'net'
+    return buildPeerSpec(rule, domain, null, keyVal, 'net')
+  }
+  return null
+}
+
+function buildPeerSpec (rule, domain, asn, addr, dedupeHint) {
   if (!rule) {
     const key = asn != null ? String(asn) : (addr || 'unknown')
     return {
@@ -612,9 +656,10 @@ function buildPeerSpec (rule, domain, asn, addr) {
       asn: asn != null ? String(asn) : null
     }
   }
-  const dedupe = rule.dedupe || 'asn'
+  const dedupe = dedupeHint || rule.dedupe || 'asn'
   let key
   if (dedupe === 'asn' && asn != null) key = String(asn)
+  else if (dedupe === 'net' && addr) key = addr  // OSPF 用 net_addr 做 key
   else if (dedupe === 'ip_prefix' && addr) {
     const parts = String(addr).split('.')
     key = parts.length === 4 ? `${parts[0]}.${parts[1]}.${parts[2]}.0/24` : addr
@@ -1063,8 +1108,9 @@ export default {
       })
 
       // ---- 3. 未识别对端节点（peer_rules） ----
-      const registerPeer = (domain, asn, addr, childrenDomain) => {
-        const spec = resolvePeerSpec(domain, asn, addr)
+      // 可传入预算好的 spec（OSPF 场景），也可只传 asn/addr 让函数自己算
+      const registerPeer = (domain, asn, addr, childrenDomain, preSpec) => {
+        const spec = preSpec || resolvePeerSpec(domain, asn, addr)
         const key = spec.key
         if (!peerNodes[key]) {
           peerNodes[key] = {
@@ -1252,7 +1298,25 @@ export default {
         const groups = Object.keys(byGroup).sort()
 
         if (groups.length === 1) {
-          // 同一聚合组内：按设备两两记内部会话，展开后才画
+          // 同一聚合组内：先检查是否有 PEER_RULES 匹配，有则连虚拟节点
+          const spec = resolveOspfPeerSpec(domainKey, net.net_addr, net.area)
+          if (spec) {
+            const bKey = registerPeer(domainKey, null, spec.key, null, spec)
+            byGroup[groups[0]].forEach(it => {
+              addEdge(domainKey, it.fact.groupKey, bKey, 'ospf', {
+                a_ip: it.fact.ip,
+                a_sysname: it.fact.sysname,
+                b_ip: null,
+                peer_addr: net.net_addr,
+                local_if: it.row.local_if,
+                proto: 'ospf',
+                admin_down: !!it.row.admin_down,
+                attrs: it.row.attrs || {}
+              }, unit)
+            })
+            return
+          }
+          // 无规则：同组内两两记内部会话，展开后才画
           const g = groups[0]
           const devices = {}
           byGroup[g].forEach(it => { if (!devices[it.fact.ip]) devices[it.fact.ip] = it })
