@@ -28,6 +28,13 @@
         <el-form-item label="端口">
           <el-input placeholder="端口名或描述" v-model="filter_port" @keyup.enter.native="getViews" clearable></el-input>
         </el-form-item>
+        <el-form-item label="状态">
+          <el-select placeholder="使用中" v-model="filter_is_use" clearable>
+            <el-option label="使用中" :value="0"></el-option>
+            <el-option label="废弃" :value="1"></el-option>
+            <el-option label="全部" value="all"></el-option>
+          </el-select>
+        </el-form-item>
       </el-form>
       <div class="search-actions">
         <el-button size="small" icon="el-icon-refresh-left" @click="resetFilter">重置</el-button>
@@ -55,6 +62,7 @@
       <el-table-column prop="line_name" label="专线名称" min-width="220" show-overflow-tooltip>
         <template slot-scope="scope">
           <a class="line-link" @click="openDetail(scope.row)">{{ scope.row.line_name }}</a>
+          <el-tag v-if="scope.row.is_use === 1" size="mini" type="info" class="line-tip">废弃</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="类型" width="130" align="center">
@@ -143,6 +151,9 @@
           </div>
           <el-descriptions :column="3" size="small" border>
             <el-descriptions-item label="供应商">{{ detail_row.provider || "-" }}</el-descriptions-item>
+            <el-descriptions-item label="状态">
+              <el-tag size="mini" :type="detail_row.is_use === 1 ? 'info' : 'success'">{{ detail_row.is_use === 1 ? "废弃" : "使用中" }}</el-tag>
+            </el-descriptions-item>
             <el-descriptions-item label="线路编码">
               <span class="mono">{{ detail_row.circuit_code || "-" }}</span>
             </el-descriptions-item>
@@ -359,6 +370,12 @@
           <el-form-item label="专线类型" prop="line_type">
             <el-select v-model="form.line_type" placeholder="请选择">
               <el-option v-for="t in line_types" :key="t.value" :label="t.label" :value="t.value"></el-option>
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="form.is_use" placeholder="请选择">
+              <el-option label="使用中" :value="0"></el-option>
+              <el-option label="废弃" :value="1"></el-option>
             </el-select>
           </el-form-item>
           <el-form-item label="供应商">
@@ -698,6 +715,7 @@
         filter_code: "",
         filter_device: "",
         filter_port: "",
+        filter_is_use: "",
 
         isload: false,
 
@@ -764,6 +782,7 @@
           id: null,
           line_name: "",
           line_type: 1,
+          is_use: 0,
           provider: "",
           circuit_code: "",
           bandwidth_mbps: null,
@@ -810,6 +829,7 @@
         this.filter_code = ""
         this.filter_device = ""
         this.filter_port = ""
+        this.filter_is_use = ""
       },
 
       // 供应商候选，支持自由输入
@@ -846,6 +866,10 @@
         }
         if (this.filter_port.trim()) {
           data.port = this.filter_port.trim()
+        }
+        // 不选状态时后端只返回使用中的专线，选「全部」才带出废弃记录
+        if (this.filter_is_use !== "" && this.filter_is_use !== null && this.filter_is_use !== undefined) {
+          data.is_use = this.filter_is_use
         }
         line_api.getDedicatedLineList(data, {}).then(function (res) {
           that.isload = false
@@ -1320,6 +1344,7 @@
           const payload = {
             line_name: that.form.line_name,
             line_type: that.form.line_type,
+            is_use: that.form.is_use === 1 ? 1 : 0,
             provider: that.form.provider,
             circuit_code: that.form.circuit_code,
             bandwidth_mbps: that.form.bandwidth_mbps,
@@ -1387,6 +1412,7 @@
           return {
             "专线名称": line.line_name,
             "类型": t ? t.label : "",
+            "状态": line.is_use === 1 ? "废弃" : "使用中",
             "供应商": line.provider,
             "线路编码": line.circuit_code,
             "带宽(Mbps)": line.bandwidth_mbps,
@@ -1508,6 +1534,9 @@
   color: #409eff;
 }
 .link-tip {
+  margin-left: 4px;
+}
+.line-tip {
   margin-left: 4px;
 }
 .pager {

@@ -97,4 +97,12 @@ export default {
     return axios.get("/webssh/session_status", { params: params })
   },
 
+  // L3 路由拓扑
+  getL3Routers (params) {
+    return axios.get('/l3/routers', { params: params })
+  },
+  getL3RouterDetail (ip) {
+    return axios.get(`/l3/routers/${ip}`)
+  },
+
 }

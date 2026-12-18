@@ -489,7 +489,7 @@ export default {
 
     loadData() {
       const params = {
-        pl_name: this.filterForm.pl_name || undefined,
+        pl_name_like: this.filterForm.pl_name || undefined,
         device: this.filterForm.device || undefined,
         vendor: this.filterForm.vendor_type || undefined
       }
