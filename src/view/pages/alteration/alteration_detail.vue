@@ -1002,6 +1002,19 @@ export default {
       }).catch(() => {})
     },
 
+    // 检查指定批次之前的批次是否还有未执行设备，有则返回提示文案
+    getPrevBatchPendingTip(curBatch) {
+      const pendingPrev = this.batchList
+        .filter(b => b.batch < curBatch)
+        .map(b => ({ batch: b.batch, count: b.devices.filter(d => d.status === '00').length }))
+        .filter(b => b.count > 0)
+
+      if (pendingPrev.length === 0) return ''
+
+      const detail = pendingPrev.map(b => `批次 ${b.batch}（${b.count}台未执行）`).join('、')
+      return `注意：前置${detail}尚未执行完成，建议按批次顺序执行。`
+    },
+
     handleExecuteBatch(batch) {
       // 过滤出状态为00的设备
       const executableDevices = batch.devices.filter(d => d.status === '00')
@@ -1018,6 +1031,12 @@ export default {
       let confirmMsg = `确认执行批次 ${batch.batch} 的 ${executableCount} 台设备吗？`
       if (skipCount > 0) {
         confirmMsg += `\n（将跳过 ${skipCount} 台已执行过的设备）`
+      }
+
+      // 检测前置批次是否还有未执行的设备
+      const prevTip = this.getPrevBatchPendingTip(batch.batch)
+      if (prevTip) {
+        confirmMsg = `${prevTip}\n\n${confirmMsg}`
       }
 
       this.$confirm(confirmMsg, '执行确认', {
@@ -1045,7 +1064,15 @@ export default {
     },
 
     handleExecuteDevice(device) {
-      this.$confirm(`确认执行设备 ${device.sysname}(${device.ip}) 的变更吗？`, '执行确认', {
+      let confirmMsg = `确认执行设备 ${device.sysname}(${device.ip}) 的变更吗？`
+
+      // 检测该设备所属批次之前的批次是否还有未执行的设备
+      const prevTip = this.getPrevBatchPendingTip(device.batch || 1)
+      if (prevTip) {
+        confirmMsg = `${prevTip}\n\n${confirmMsg}`
+      }
+
+      this.$confirm(confirmMsg, '执行确认', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning'
