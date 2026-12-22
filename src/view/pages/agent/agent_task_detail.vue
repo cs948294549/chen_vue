@@ -8,7 +8,7 @@
         <div class="summary-head">
           <div class="summary-title">{{ task.description || '-' }}</div>
           <div class="summary-tags">
-            <el-tag :type="statusType(task.status)" size="mini">{{ statusText(task.status) }}</el-tag>
+            <el-tag :type="statusType(displayStatus)" size="mini">{{ statusText(displayStatus) }}</el-tag>
             <el-tag type="info" size="mini">todo v{{ task.todo_version }}</el-tag>
             <el-tag :type="live_ok ? 'success' : 'info'" size="mini">
               {{ live_ok ? '实时连接中' : '实时连接断开' }}
@@ -30,6 +30,16 @@
         <div class="result-title">最终结论</div>
         <pre class="pre">{{ task.result }}</pre>
       </el-card>
+
+      <!-- 等待用户输入提示 -->
+      <div v-if="task.status === 'waiting_input'" class="waiting-banner">
+        <div class="wb-head">
+          <i class="el-icon-question"></i>
+          <span>TeamLeader 需要你补充信息</span>
+        </div>
+        <div class="wb-question">{{ input_question }}</div>
+        <div class="wb-hint">请在下方「给 TeamLeader 留言」栏回复，回复后任务会自动继续</div>
+      </div>
 
       <!-- 主区域：左图形化 + 右交互记录 -->
       <div class="main-area">
@@ -286,7 +296,10 @@
 <script>
   import agent_api from "@/api/mapis/agent_interface.js"
 
-  const STATUS_TEXT = {pending: '待启动', running: '执行中', done: '已完成', failed: '失败'}
+  const STATUS_TEXT = {
+    pending: '待启动', running: '执行中', querying: '问询中', waiting_input: '等待输入',
+    done: '已完成', failed: '失败'
+  }
   const TODO_TEXT = {
     pending: '待执行', ready: '待派发', running: '执行中',
     done: '已完成', failed: '失败', cancelled: '已取消'
@@ -294,7 +307,8 @@
   // 需要监听的 SSE 事件名，事件只用于触发刷新
   const EVENT_NAMES = [
     'task_created', 'plan_ready', 'todo_dispatched', 'todo_done',
-    'todo_failed', 'plan_updated', 'leader_message', 'task_done', 'resync'
+    'todo_failed', 'plan_updated', 'leader_message', 'task_done', 'resync',
+    'input_required',
   ]
 
   export default {
@@ -323,6 +337,7 @@
         source: null,
         live_ok: false,
         refreshTimer: null,
+        input_question: "",   // TeamLeader 最近一次 request_input 的问题
       };
     },
     computed: {
@@ -337,10 +352,17 @@
           return s.session_role === 'member'
         })
       },
+      /** 显示状态：running 时细化为「问询中」或「执行中」 */
+      displayStatus() {
+        if (this.task.status === 'running') {
+          const running = this.todos.filter(function (t) { return t.status === 'running' })
+          if (running.length > 0 && running.every(function (t) { return t.type === 'query' })) {
+            return 'querying'
+          }
+        }
+        return this.task.status
+      },
       teamleaderSession() {
-        return this.sessions.filter(function (s) {
-          return s.session_role === 'teamleader'
-        })[0] || null
       },
       /** 当前查看节点名下的 todo，弹窗里列出来 */
       nodeTodos() {
@@ -470,6 +492,7 @@
         this.interactions = []
         this.leader_reply = ""
         this.user_message = ""
+        this.input_question = ""
         if (this.task_id) {
           this.loadAll()
           this.connect()
@@ -578,6 +601,10 @@
 
         if (name === 'leader_message' && data.message) {
           this.leader_reply = data.message
+        }
+
+        if (name === 'input_required' && data.question) {
+          this.input_question = data.question
         }
 
         // 每个事件都意味着有新的交互记录，去抖后统一刷新
@@ -692,7 +719,7 @@
       statusType(s) {
         if (s === 'done') return 'success'
         if (s === 'failed') return 'danger'
-        if (s === 'running') return 'warning'
+        if (s === 'running' || s === 'waiting_input' || s === 'querying') return 'warning'
         return 'info'
       },
       todoText(s) { return TODO_TEXT[s] || s || '-' },
@@ -744,6 +771,33 @@
   /* 最终结论 */
   .conclusion-box { background: #f0f9eb; border-left: 3px solid #67c23a; }
   .result-title { font-size: 12px; color: #67c23a; font-weight: 600; margin-bottom: 6px; }
+
+  /* 等待用户输入 banner */
+  .waiting-banner {
+    background: #fdf6ec;
+    border: 1px solid #f3d19e;
+    border-left: 4px solid #e6a23c;
+    border-radius: 4px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    animation: wbPulse 2s ease-in-out infinite;
+  }
+  @keyframes wbPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(230, 162, 60, 0); }
+    50% { box-shadow: 0 0 0 4px rgba(230, 162, 60, 0.15); }
+  }
+  .wb-head {
+    font-size: 13px; font-weight: 600; color: #e6a23c;
+    display: flex; align-items: center; margin-bottom: 8px;
+  }
+  .wb-head i { margin-right: 6px; font-size: 16px; }
+  .wb-question {
+    font-size: 13px; color: #303133;
+    background: #fff; border: 1px solid #f3d19e;
+    border-radius: 3px; padding: 8px 12px;
+    margin-bottom: 6px; white-space: pre-wrap; word-break: break-all;
+  }
+  .wb-hint { font-size: 12px; color: #909399; }
 
   /* 卡片头 */
   .card-head { display: flex; align-items: center; justify-content: space-between; }

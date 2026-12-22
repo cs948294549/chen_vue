@@ -1,15 +1,14 @@
 <template>
   <div style="margin: 10px;" class="task-list-page">
     <!-- 状态概览 -->
-    <el-row :gutter="10" class="stat-row">
-      <el-col :span="6" v-for="s in statCards" :key="s.key">
-        <div class="stat-card" :class="[s.key, {active: filter_status === s.value}]"
-             @click="toggleFilter(s.value)">
-          <div class="stat-num">{{ s.count }}</div>
-          <div class="stat-label">{{ s.label }}</div>
-        </div>
-      </el-col>
-    </el-row>
+    <div class="stat-row">
+      <div v-for="s in statCards" :key="s.key"
+           class="stat-card" :class="[s.key, {active: filter_status === s.value}]"
+           @click="toggleFilter(s.value)">
+        <div class="stat-num">{{ s.count }}</div>
+        <div class="stat-label">{{ s.label }}</div>
+      </div>
+    </div>
 
     <el-card shadow="never">
       <div slot="header" class="card-head">
@@ -21,9 +20,10 @@
           <el-input v-model="keyword" size="mini" clearable placeholder="搜索任务描述 / 提交人"
                     prefix-icon="el-icon-search" style="width: 220px; margin-right: 8px;"></el-input>
           <el-select v-model="filter_status" size="mini" clearable placeholder="全部状态"
-                     style="width: 110px; margin-right: 8px;" @change="searchKey">
+                     style="width: 110px; margin-right: 8px;">
             <el-option label="待启动" value="pending"></el-option>
             <el-option label="执行中" value="running"></el-option>
+            <el-option label="等待输入" value="waiting_input"></el-option>
             <el-option label="已完成" value="done"></el-option>
             <el-option label="失败" value="failed"></el-option>
           </el-select>
@@ -114,6 +114,7 @@
   const STATUS_TEXT = {
     pending: '待启动',
     running: '执行中',
+    waiting_input: '等待输入',
     done: '已完成',
     failed: '失败'
   }
@@ -139,24 +140,32 @@
     computed: {
       /** 概览统计按全量算，不受筛选影响 */
       statCards() {
-        const c = {all: this.tasks.length, running: 0, done: 0, failed: 0}
+        const c = {all: this.tasks.length, running: 0, waiting_input: 0, done: 0, failed: 0}
         this.tasks.forEach(function (t) {
           if (c[t.status] !== undefined) c[t.status]++
         })
         return [
           {key: 'all', label: '全部任务', count: c.all, value: ''},
           {key: 'running', label: '执行中', count: c.running, value: 'running'},
+          {key: 'waiting_input', label: '等待输入', count: c.waiting_input, value: 'waiting_input'},
           {key: 'done', label: '已完成', count: c.done, value: 'done'},
           {key: 'failed', label: '失败', count: c.failed, value: 'failed'},
         ]
       },
       filteredData() {
+        let list = this.tasks
+        if (this.filter_status) {
+          const fs = this.filter_status
+          list = list.filter(function (t) { return t.status === fs })
+        }
         const kw = (this.keyword || '').trim().toLowerCase()
-        if (!kw) return this.tasks
-        return this.tasks.filter(function (t) {
-          return (t.description || '').toLowerCase().indexOf(kw) >= 0
-            || (t.created_by || '').toLowerCase().indexOf(kw) >= 0
-        })
+        if (kw) {
+          list = list.filter(function (t) {
+            return (t.description || '').toLowerCase().indexOf(kw) >= 0
+              || (t.created_by || '').toLowerCase().indexOf(kw) >= 0
+          })
+        }
+        return list
       },
       pagedData() {
         const start = (this.current_page - 1) * this.page_size
@@ -182,14 +191,9 @@
     },
     methods: {
       searchKey() {
-        let post_data = {limit: 200}
-        if (this.filter_status) {
-          post_data.status = this.filter_status
-        }
-
         let that = this
         this.isload = true
-        agent_api.getTasks(post_data, {}).then(function (response) {
+        agent_api.getTasks({limit: 200}, {}).then(function (response) {
           if (response.data.code == 0) {
             that.tasks = response.data.data || []
           } else {
@@ -207,7 +211,6 @@
       toggleFilter(value) {
         this.filter_status = this.filter_status === value ? '' : value
         this.current_page = 1
-        this.searchKey()
       },
 
       openCreate() {
@@ -262,6 +265,7 @@
         if (s === 'done') return 'success'
         if (s === 'failed') return 'danger'
         if (s === 'running') return 'warning'
+        if (s === 'waiting_input') return 'warning'
         return 'info'
       },
       /** 已结束算实际耗时，执行中算到当前 */
@@ -289,8 +293,13 @@
 
 <style scoped>
   /* 概览卡片 */
-  .stat-row { margin-bottom: 10px; }
+  .stat-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
   .stat-card {
+    flex: 1;
     background: #fff;
     border: 1px solid #ebeef5;
     border-left: 3px solid #c0c4cc;
@@ -303,10 +312,12 @@
   .stat-card.active { background: #f5f7fa; }
   .stat-card.all { border-left-color: #409eff; }
   .stat-card.running { border-left-color: #e6a23c; }
+  .stat-card.waiting_input { border-left-color: #f39c12; }
   .stat-card.done { border-left-color: #67c23a; }
   .stat-card.failed { border-left-color: #f56c6c; }
   .stat-num { font-size: 22px; font-weight: 600; line-height: 28px; color: #303133; }
   .stat-card.running .stat-num { color: #e6a23c; }
+  .stat-card.waiting_input .stat-num { color: #f39c12; }
   .stat-card.done .stat-num { color: #67c23a; }
   .stat-card.failed .stat-num { color: #f56c6c; }
   .stat-label { font-size: 12px; color: #909399; margin-top: 2px; }
