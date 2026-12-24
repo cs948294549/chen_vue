@@ -125,10 +125,18 @@
           <div class="detail-row"><span class="k">下一跳</span><span class="v">{{ selectedLink.nexthop }}</span></div>
           <div class="detail-row"><span class="k">hop</span><span class="v">{{ selectedLink.hop }}</span></div>
           <div class="link-actions">
-            <el-button size="mini" icon="el-icon-document" :loading="portQueryKey === 'cfg'" @click="showPortConfig">本端配置</el-button>
-            <el-button size="mini" icon="el-icon-monitor" :loading="portQueryKey === 'int'" @click="showPortStatus">本端状态</el-button>
-            <el-button size="mini" icon="el-icon-data-line" @click="showEchartFlow">本端实时流量</el-button>
-            <el-button size="mini" icon="el-icon-time" @click="showHistoryFlow">本地历史流量</el-button>
+            <span class="action-side">本端</span>
+            <el-button size="mini" icon="el-icon-document" :loading="portQueryKey === 'local|cfg'" @click="showPortConfig('local')">本端配置</el-button>
+            <el-button size="mini" icon="el-icon-monitor" :loading="portQueryKey === 'local|int'" @click="showPortStatus('local')">本端状态</el-button>
+            <el-button size="mini" icon="el-icon-data-line" @click="showEchartFlow('local')">本端实时流量</el-button>
+            <el-button size="mini" icon="el-icon-time" @click="showHistoryFlow('local')">本地历史流量</el-button>
+          </div>
+          <div class="link-actions">
+            <span class="action-side">对端</span>
+            <el-button size="mini" icon="el-icon-document" :loading="portQueryKey === 'remote|cfg'" @click="showPortConfig('remote')">对端配置</el-button>
+            <el-button size="mini" icon="el-icon-monitor" :loading="portQueryKey === 'remote|int'" @click="showPortStatus('remote')">对端状态</el-button>
+            <el-button size="mini" icon="el-icon-data-line" @click="showEchartFlow('remote')">对端实时流量</el-button>
+            <el-button size="mini" icon="el-icon-time" @click="showHistoryFlow('remote')">对端历史流量</el-button>
           </div>
         </div>
         <div v-else-if="selectedNode" class="detail-block">
@@ -686,21 +694,40 @@ export default {
       const route = this.$router.resolve({ path: '/pages/device/device_detail', query: { dev: this.devicePanelIp } })
       window.open(route.href, '_blank')
     },
-    // ==================== 链路本端操作（复用 EdgeDetailDialog 逻辑） ====================
-    showPortConfig() {
+    // ==================== 链路两端操作（复用 EdgeDetailDialog 逻辑） ====================
+    getLinkEndpoint(side) {
       const l = this.selectedLink
-      if (!l || !l.source || !l.source_if) return
-      this.queryPort('cfg', l.source, l.source_if, () => collector_api.getCurrentInterface({ ip: l.source, if_name: l.source_if }, {}))
+      if (!l) return null
+      if (side === 'remote') {
+        const targetNode = this.nodes.find(function (n) { return n.ip === l.target })
+        const unresolved = !l.target_if || !targetNode || !targetNode.sysname
+        if (unresolved) {
+          this.$message.error('对端为未归属设备，无法查询')
+          return null
+        }
+        if (!l.target || !l.target_if) return null
+        return { ip: l.target, if_name: l.target_if }
+      }
+      if (!l.source || !l.source_if) {
+        this.$message.error('本端接口信息缺失，无法查询')
+        return null
+      }
+      return { ip: l.source, if_name: l.source_if }
     },
-    showPortStatus() {
-      const l = this.selectedLink
-      if (!l || !l.source || !l.source_if) return
-      this.queryPort('int', l.source, l.source_if, () => collector_api.getInterface({ ip: l.source, if_name: l.source_if }, {}))
+    showPortConfig(side) {
+      const ep = this.getLinkEndpoint(side)
+      if (!ep) return
+      this.queryPort(side + '|cfg', ep.ip, ep.if_name, () => collector_api.getCurrentInterface({ ip: ep.ip, if_name: ep.if_name }, {}))
     },
-    queryPort(type, ip, ifName, request) {
+    showPortStatus(side) {
+      const ep = this.getLinkEndpoint(side)
+      if (!ep) return
+      this.queryPort(side + '|int', ep.ip, ep.if_name, () => collector_api.getInterface({ ip: ep.ip, if_name: ep.if_name }, {}))
+    },
+    queryPort(key, ip, ifName, request) {
       const that = this
-      const isCfg = type === 'cfg'
-      this.portQueryKey = type
+      const isCfg = key.endsWith('|cfg')
+      this.portQueryKey = key
       this.portDialogVisible = false
       this.portDialogTitle = (isCfg ? '接口配置 - ' : '接口状态 - ') + ifName
       this.portDialogIcon = isCfg ? 'el-icon-document' : 'el-icon-monitor'
@@ -746,24 +773,24 @@ export default {
       document.body.removeChild(ta)
       done()
     },
-    // 根据链路本端（source + source_if）补齐 port_id / alias，供流量组件使用
-    buildLocalPortInfo() {
-      const that = this
+    // 根据链路一端（ip + if_name）补齐 port_id / alias，供流量组件使用
+    buildEndpointPortInfo(side) {
+      const ep = this.getLinkEndpoint(side)
+      if (!ep) return Promise.resolve(null)
       const l = this.selectedLink
-      if (!l || !l.source || !l.source_if) return Promise.resolve(null)
       const base = {
-        ip: l.source,
-        if_name: l.source_if,
-        sysname: l.source,
+        ip: ep.ip,
+        if_name: ep.if_name,
+        sysname: side === 'remote' ? (this.nodes.find(function (n) { return n.ip === l.target }) || {}).sysname || ep.ip : ep.ip,
         alias: ''
       }
-      return collector_api.getPorts_ex({ ip: l.source }, {}).then(function (resp) {
+      return collector_api.getPorts_ex({ ip: ep.ip }, {}).then(function (resp) {
         const r = resp.data || {}
         const ports = r.code === 0 && Array.isArray(r.data) ? r.data : []
-        const port = ports.find(function (p) { return p.if_name === l.source_if })
+        const port = ports.find(function (p) { return p.if_name === ep.if_name })
         if (port) {
           base.port_id = port.port_id
-          base.sysname = port.sysname || l.source
+          base.sysname = port.sysname || base.sysname
           base.alias = port.alias || ''
         }
         return base
@@ -771,9 +798,9 @@ export default {
         return base
       })
     },
-    showEchartFlow() {
+    showEchartFlow(side) {
       const that = this
-      this.buildLocalPortInfo().then(function (info) {
+      this.buildEndpointPortInfo(side).then(function (info) {
         if (!info) return
         that.dialogFlowVisible = false
         that.flowPortInfo = info
@@ -781,9 +808,9 @@ export default {
         that.dialogFlowVisible = true
       })
     },
-    showHistoryFlow() {
+    showHistoryFlow(side) {
       const that = this
-      this.buildLocalPortInfo().then(function (info) {
+      this.buildEndpointPortInfo(side).then(function (info) {
         if (!info) return
         if (info.port_id === undefined || info.port_id === null || info.port_id === '') {
           that.$message({ type: 'warning', message: '该端口缺少端口索引（port_id），无法查询历史流量' })
@@ -1209,7 +1236,14 @@ export default {
   border-top: 1px dashed #dcdfe6;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+.action-side {
+  font-size: 12px;
+  font-weight: 600;
+  color: #909399;
+  margin-right: 2px;
 }
 .link-actions .el-button {
   margin-left: 0;
