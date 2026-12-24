@@ -120,6 +120,8 @@
       <div class="detail-drawer-body">
         <div v-if="selectedLink" class="detail-block">
           <div class="detail-row"><span class="k">链路</span><span class="v">{{ selectedLink.source }} → {{ selectedLink.target }}</span></div>
+          <div class="detail-row"><span class="k">本端设备</span><span class="v">{{ nodeName(selectedLink.source) || '-' }} <span class="ip-muted">({{ selectedLink.source }})</span></span></div>
+          <div class="detail-row"><span class="k">对端设备</span><span class="v">{{ nodeName(selectedLink.target) || '-' }} <span class="ip-muted">({{ selectedLink.target }})</span></span></div>
           <div class="detail-row"><span class="k">源接口</span><span class="v">{{ selectedLink.source_if || '-' }}</span></div>
           <div class="detail-row"><span class="k">目标接口</span><span class="v">{{ selectedLink.target_if || '-' }}</span></div>
           <div class="detail-row"><span class="k">下一跳</span><span class="v">{{ selectedLink.nexthop }}</span></div>
@@ -518,6 +520,10 @@ export default {
     hopColor(hop) {
       const idx = Math.max(Number(hop) - 1, 0) % HOP_COLORS.length
       return HOP_COLORS[idx]
+    },
+    nodeName(ip) {
+      const node = this.nodes.find(function (n) { return n.ip === ip })
+      return node ? (node.sysname || '') : ''
     },
     isValidIp(ip) {
       if (!ip) return false
@@ -1143,6 +1149,10 @@ export default {
 .detail-row .v {
   color: #303133;
   word-break: break-all;
+}
+.ip-muted {
+  color: #909399;
+  font-size: 11px;
 }
 .side-empty {
   color: #909399;
