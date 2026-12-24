@@ -20,6 +20,70 @@ const header_sign = ()=>{
   let sign = lmd5.hex_md5(secret+current_timestamp)
   return {"sign": sign, "timestamp":current_timestamp}
 }
+
+// 构造与 axios 拦截器一致的认证头，供 fetch 流式请求复用
+const buildAuthHeaders = ()=>{
+  const headers = {
+    "Content-Type": "application/json;charset=UTF-8"
+  }
+  const token = Cookies.get("access_token")
+  if (token) {
+    const sign_info = header_sign()
+    headers.Authorization = `Bearer ${token}`
+    headers["Apptime"] = sign_info["timestamp"]
+    headers["Sessionid"] = sign_info["sign"]
+  }
+  return headers
+}
+
+// POST + SSE 流式请求（axios 会把整个响应缓冲完，流式场景用 fetch 读取）
+// options: { onEvent(eventName, payload), signal }
+axios.postStream = async function (url, data, options) {
+  const opts = options || {}
+  const baseURL = process.env.API_BASE_URL || "/api"
+  const resp = await fetch(baseURL + url, {
+    method: "POST",
+    headers: buildAuthHeaders(),
+    body: JSON.stringify(data),
+    signal: opts.signal
+  })
+  if (!resp.ok) {
+    throw new Error("HTTP " + resp.status)
+  }
+  if (!resp.body) {
+    throw new Error("当前浏览器不支持流式响应")
+  }
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder("utf-8")
+  let buffer = ""
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let sepIndex
+    while ((sepIndex = buffer.indexOf("\n\n")) !== -1) {
+      const chunk = buffer.slice(0, sepIndex)
+      buffer = buffer.slice(sepIndex + 2)
+      let eventName = "message"
+      const dataLines = []
+      chunk.split("\n").forEach(function (line) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim()
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim())
+        }
+      })
+      if (dataLines.length === 0) continue
+      let payload = {}
+      try {
+        payload = JSON.parse(dataLines.join("\n"))
+      } catch (e) {
+        payload = { type: eventName, raw: dataLines.join("\n") }
+      }
+      if (opts.onEvent) opts.onEvent(eventName, payload)
+    }
+  }
+}
 // http request 拦截器
 axios.interceptors.request.use(config => {
   const token = Cookies.get("access_token")

@@ -105,4 +105,21 @@ export default {
     return axios.get(`/l3/routers/${ip}`)
   },
 
+  // 路由路径追踪
+  getRoutePath (data) {
+    return axios.post("/collector/route_path", Object.assign({ mode: "full" }, data))
+  },
+  streamRoutePath (data, options) {
+    return axios.postStream("/collector/route_path", Object.assign({ mode: "stream" }, data), options)
+  },
+  getRoutePathRecords (data) {
+    return axios.post("/collector/route_path_records", data)
+  },
+  getRoutePathRecordDetail (id) {
+    return axios.post("/collector/route_path_record_detail", { id: id })
+  },
+  deleteRoutePathRecords (ids) {
+    return axios.post("/collector/route_path_record_delete", { ids: ids })
+  },
+
 }
